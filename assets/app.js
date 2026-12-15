@@ -137,10 +137,49 @@
     });
     table.append(thead, tbody); wrap.appendChild(table); return wrap;
   }
+  const svgNS = "http://www.w3.org/2000/svg";
+  let countryCoordinates = {};
+  function renderTradeMap(countries) {
+    const svg = document.querySelector(".world-outline");
+    const layer = document.getElementById("tradeBubbles");
+    const empty = document.querySelector(".map-empty");
+    if (!svg || !layer) return;
+    layer.innerHTML = "";
+    const metric = selectedMetric("map", "trade");
+    const plotted = countries.map(row => ({ ...row, value: tradeValue(row, metric), point: countryCoordinates[row.code] }))
+      .filter(row => row.point && row.value > 0);
+    if (empty) empty.hidden = plotted.length > 0;
+    if (!plotted.length) return;
+    const maxValue = Math.max(...plotted.map(row => row.value));
+    plotted.forEach(row => {
+      const x = 40 + ((row.point.lon + 180) / 360) * 820;
+      const y = 20 + ((80 - row.point.lat) / 140) * 360;
+      const radius = 3 + 15 * Math.sqrt(row.value / maxValue);
+      const circle = document.createElementNS(svgNS, "circle");
+      circle.setAttribute("cx", x.toFixed(1));
+      circle.setAttribute("cy", y.toFixed(1));
+      circle.setAttribute("r", radius.toFixed(1));
+      circle.setAttribute("fill", metric === "export" ? "#4f83f1" : metric === "import" ? "#27b5a4" : "#6686d9");
+      circle.setAttribute("fill-opacity", metric === "trade" ? "0.48" : "0.55");
+      circle.setAttribute("stroke", "#ffffff");
+      circle.setAttribute("stroke-width", "1.5");
+      circle.setAttribute("class", "trade-bubble");
+      circle.setAttribute("tabindex", "0");
+      circle.setAttribute("aria-label", `${row.name} (${row.code}): ${formatUsd(row.value)}`);
+      const title = document.createElementNS(svgNS, "title");
+      title.textContent = `${row.name} (${row.code})\\n수출: ${formatUsd(row.exportUsd)}\\n수입: ${formatUsd(row.importUsd)}\\n교역: ${formatUsd(row.tradeUsd)}`;
+      circle.appendChild(title);
+      layer.appendChild(circle);
+    });
+    const legend = document.querySelector(".map-legend");
+    if (legend) legend.innerHTML = `<span><i class="legend-dot ${metric === "import" ? "teal" : "blue"}"></i> ${metric === "export" ? "수출액" : metric === "import" ? "수입액" : "교역액"} 기준</span><span>원 크기: 금액 규모</span><span>${plotted.length.toLocaleString("ko-KR")}개국 표시</span>`;
+  }
+
   function renderOverview() {
     const years = selectedYears();
     const rows = (tradeData.nationRows || []).filter(row => inSelectedPeriod(row, years));
     const countries = aggregateCountries(rows);
+    renderTradeMap(countries);
     const totalExport = countries.reduce((sum, row) => sum + row.exportUsd, 0);
     const totalImport = countries.reduce((sum, row) => sum + row.importUsd, 0);
     const kpis = document.querySelectorAll("#page-overview .kpi-card .kpi-value");
@@ -281,6 +320,9 @@
       if (!manifest || manifest.status !== "ready" || !Array.isArray(manifest.files)) {
         throw new Error("아직 수집된 데이터가 없습니다.");
       }
+      const coordinateResponse = await fetch(`data/country-coordinates.json?ts=${stampQuery}`, { cache: "no-store" });
+      if (!coordinateResponse.ok) throw new Error(`country-coordinates.json HTTP ${coordinateResponse.status}`);
+      countryCoordinates = await coordinateResponse.json();
       const shardPayloads = await Promise.all(manifest.files.map(async file => {
         const response = await fetch(`data/${encodeURIComponent(file)}?ts=${stampQuery}`, { cache: "no-store" });
         if (!response.ok) throw new Error(`${file} HTTP ${response.status}`);
