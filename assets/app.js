@@ -372,6 +372,7 @@
       if (statusMessage) statusMessage.textContent = "관세청 실제 데이터가 연결되었습니다. 페이지별 분석 화면에서 확인할 수 있습니다.";
       document.querySelector(".live-indicator").innerHTML = "<i></i> 데이터 연결";
       document.querySelector(".status-card .status-dot")?.style.setProperty("background", "#24b6a4");
+      document.querySelectorAll(".data-tag i, .live-indicator i").forEach(dot => dot.style.setProperty("background", "#24b6a4"));
       const stamp = manifest.meta?.collectedAt ? new Date(manifest.meta.collectedAt).toLocaleString("ko-KR") : "수집일 미상";
       const foot = document.querySelector(".sidebar-foot");
       if (foot) foot.innerHTML = `K-TRADE INSIGHT <span>${stamp}</span>`;
