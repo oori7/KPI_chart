@@ -1,0 +1,30 @@
+name: Install K-TRADE INSIGHT project
+
+on:
+  push:
+    paths:
+      - project-package.zip.b64
+
+permissions:
+  contents: write
+
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Expand project archive
+        run: |
+          base64 -d project-package.zip.b64 > /tmp/ktrade-project.zip
+          mkdir -p /tmp/ktrade-project
+          unzip -q /tmp/ktrade-project.zip -d /tmp/ktrade-project
+          cp -a /tmp/ktrade-project/k-trade-insight/. .
+          rm project-package.zip.b64
+      - name: Commit project files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "feat: add K-TRADE INSIGHT API automation project"
+          git push origin HEAD:main
