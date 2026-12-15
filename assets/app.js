@@ -293,7 +293,7 @@
       };
       if (status) status.textContent = "데이터 연결 완료";
       document.querySelector(".live-indicator").innerHTML = "<i></i> 데이터 연결";
-      const stamp = payload.meta?.collectedAt ? new Date(payload.meta.collectedAt).toLocaleString("ko-KR") : "수집일 미상";
+      const stamp = manifest.meta?.collectedAt ? new Date(manifest.meta.collectedAt).toLocaleString("ko-KR") : "수집일 미상";
       const foot = document.querySelector(".sidebar-foot");
       if (foot) foot.innerHTML = `K-TRADE INSIGHT <span>${stamp}</span>`;
       renderAll();
