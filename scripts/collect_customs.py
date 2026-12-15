@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Collect Korea Customs Service trade statistics into a public JSON data file.
+"""Collect Korea Customs Service trade statistics into compact annual JSON shards.
 
-The API key is read only from the CUSTOMS_API_KEY environment variable.
-No synthetic records or inferred HS-to-industry mappings are generated.
+The API key is read only from CUSTOMS_API_KEY. Monthly source observations are
+summed into annual records because the dashboard exposes annual periods only.
 """
 from __future__ import annotations
 
@@ -21,36 +21,31 @@ from pathlib import Path
 BASE = "https://apis.data.go.kr/1220000"
 NATION_URL = f"{BASE}/nationtrade/getNationtradeList"
 ITEM_URL = f"{BASE}/nitemtrade/getNitemtradeList"
-OUTPUT = Path(__file__).resolve().parents[1] / "data" / "trade-data.json"
+DATA_DIR = Path(__file__).resolve().parents[1] / "data"
+MANIFEST = DATA_DIR / "manifest.json"
+LEGACY_FILE = DATA_DIR / "trade-data.json"
 API_DELAY_SECONDS = float(os.getenv("CUSTOMS_API_DELAY_SECONDS", "1.0"))
 RETRY_COUNT = 5
-
-
-def month_index(year: int, month: int) -> int:
-    return year * 12 + month - 1
-
-
-def from_month_index(value: int) -> tuple[int, int]:
-    return value // 12, value % 12 + 1
+TOP_COUNTRIES = int(os.getenv("TOP_COUNTRIES", "150"))
+MAX_SHARD_BYTES = 90 * 1024 * 1024
 
 
 def yyyymm(year: int, month: int) -> str:
     return f"{year:04d}{month:02d}"
 
 
-def latest_complete_month_window(now: datetime) -> tuple[str, str]:
-    current = month_index(now.year, now.month)
-    end_year, end_month = from_month_index(current - 1)
-    start_year, start_month = from_month_index(current - 12)
-    return yyyymm(start_year, start_month), yyyymm(end_year, end_month)
-
-
 def completed_year_windows(now: datetime, years: int) -> list[tuple[str, str]]:
     last_year = now.year - 1
-    return [
-        (f"{year:04d}01", f"{year:04d}12")
-        for year in range(last_year - years + 1, last_year + 1)
-    ]
+    return [(f"{year:04d}01", f"{year:04d}12")
+            for year in range(last_year - years + 1, last_year + 1)]
+
+
+def refresh_window(now: datetime) -> tuple[str, str]:
+    # In January, refresh the just-completed prior year. Otherwise refresh
+    # January through the latest complete month of the current year.
+    if now.month == 1:
+        return f"{now.year - 1:04d}01", f"{now.year - 1:04d}12"
+    return f"{now.year:04d}01", yyyymm(now.year, now.month - 1)
 
 
 def parse_month(value: str) -> str:
@@ -58,9 +53,7 @@ def parse_month(value: str) -> str:
     if raw in ("", "총계", "계"):
         return ""
     digits = "".join(ch for ch in raw if ch.isdigit())
-    if len(digits) >= 6:
-        return digits[:6]
-    return ""
+    return digits[:6] if len(digits) >= 6 else ""
 
 
 def numeric(value: str | None) -> int:
@@ -96,12 +89,11 @@ def fetch_xml(url: str, params: dict[str, str], service_key: str) -> list[ET.Ele
             result_message = root.findtext(".//resultMsg") or ""
             if result_code and result_code not in {"00", "0000"}:
                 raise RuntimeError(f"관세청 API 오류 {result_code}: {result_message}")
-            items = root.findall(".//body/items/item")
-            if not items:
-                items = root.findall(".//items/item")
+            items = root.findall(".//body/items/item") or root.findall(".//items/item")
             time.sleep(API_DELAY_SECONDS)
             return items
-        except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException, ET.ParseError, RuntimeError) as exc:
+        except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException,
+                ET.ParseError, RuntimeError) as exc:
             raw_message = str(exc)
             encoded_key = urllib.parse.quote(service_key, safe="")
             last_error_message = raw_message.replace(service_key, "[REDACTED]").replace(encoded_key, "[REDACTED]")
@@ -116,14 +108,13 @@ def fetch_xml(url: str, params: dict[str, str], service_key: str) -> list[ET.Ele
 
 def normalize_nation(element: ET.Element) -> dict | None:
     code = child_text(element, "statCd").upper()
-    name = child_text(element, "statCdCntnKor1")
     period = parse_month(child_text(element, "year"))
     if not code or code == "-" or not period:
         return None
     return {
-        "year": period[:4] + "." + period[4:],
+        "year": period[:4],
         "countryCode": code,
-        "countryName": name or code,
+        "countryName": child_text(element, "statCdCntnKor1") or code,
         "exportUsd": numeric(child_text(element, "expDlr")),
         "importUsd": numeric(child_text(element, "impDlr")),
         "tradeBalanceUsd": numeric(child_text(element, "balPayments")),
@@ -132,15 +123,14 @@ def normalize_nation(element: ET.Element) -> dict | None:
 
 def normalize_item(element: ET.Element) -> dict | None:
     code = child_text(element, "statCd").upper()
-    name = child_text(element, "statCdCntnKor1")
     period = parse_month(child_text(element, "year"))
     hs_code = child_text(element, "hsCd").strip()
     if not code or code == "-" or not period or not hs_code or hs_code == "-":
         return None
     return {
-        "year": period[:4] + "." + period[4:],
+        "year": period[:4],
         "countryCode": code,
-        "countryName": name or code,
+        "countryName": child_text(element, "statCdCntnKor1") or code,
         "hsCode": hs_code,
         "itemName": child_text(element, "statKor"),
         "exportWeightKg": numeric(child_text(element, "expWgt")),
@@ -153,30 +143,81 @@ def normalize_item(element: ET.Element) -> dict | None:
 
 def call_nation(start: str, end: str, service_key: str) -> list[dict]:
     rows = fetch_xml(NATION_URL, {"strtYymm": start, "endYymm": end}, service_key)
-    return [item for element in rows if (item := normalize_nation(element)) is not None]
+    return [row for element in rows if (row := normalize_nation(element)) is not None]
 
 
 def call_items(start: str, end: str, country_code: str, service_key: str) -> list[dict]:
-    # The official specification marks cntyCd as required and hsSgn as optional.
-    rows = fetch_xml(
-        ITEM_URL,
-        {"strtYymm": start, "endYymm": end, "cntyCd": country_code},
-        service_key,
-    )
-    return [item for element in rows if (item := normalize_item(element)) is not None]
+    rows = fetch_xml(ITEM_URL, {"strtYymm": start, "endYymm": end, "cntyCd": country_code}, service_key)
+    return [row for element in rows if (row := normalize_item(element)) is not None]
 
 
-def nation_key(row: dict) -> tuple[str, str]:
-    return row["year"], row["countryCode"]
+def aggregate_nation(rows: list[dict]) -> list[dict]:
+    result: dict[tuple[str, str], dict] = {}
+    for row in rows:
+        key = (row["year"], row["countryCode"])
+        target = result.setdefault(key, {**row, "exportUsd": 0, "importUsd": 0, "tradeBalanceUsd": 0})
+        target["countryName"] = row["countryName"] or target["countryName"]
+        for field in ("exportUsd", "importUsd", "tradeBalanceUsd"):
+            target[field] += numeric(row.get(field))
+    return sorted(result.values(), key=lambda r: (r["year"], r["countryCode"]))
 
 
-def item_key(row: dict) -> tuple[str, str, str]:
-    return row["year"], row["countryCode"], row["hsCode"]
+def aggregate_items(rows: list[dict]) -> list[dict]:
+    result: dict[tuple[str, str, str], dict] = {}
+    for row in rows:
+        key = (row["year"], row["countryCode"], row["hsCode"])
+        target = result.setdefault(key, {
+            **row, "exportWeightKg": 0, "exportUsd": 0, "importWeightKg": 0,
+            "importUsd": 0, "tradeBalanceUsd": 0
+        })
+        target["countryName"] = row["countryName"] or target["countryName"]
+        target["itemName"] = row["itemName"] or target["itemName"]
+        for field in ("exportWeightKg", "exportUsd", "importWeightKg", "importUsd", "tradeBalanceUsd"):
+            target[field] += numeric(row.get(field))
+    return sorted(result.values(), key=lambda r: (r["year"], r["countryCode"], r["hsCode"]))
 
 
-def in_windows(period: str, windows: list[tuple[str, str]]) -> bool:
-    month = period.replace(".", "")
-    return any(start <= month <= end for start, end in windows)
+def load_old_data() -> tuple[dict, list[dict], list[dict]]:
+    if MANIFEST.exists():
+        manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+        nation_rows, item_rows = [], []
+        for relative in manifest.get("files", []):
+            shard = json.loads((DATA_DIR / relative).read_text(encoding="utf-8"))
+            nation_rows.extend(shard.get("nationRows", []))
+            item_rows.extend(shard.get("itemRows", []))
+        return manifest, nation_rows, item_rows
+    if LEGACY_FILE.exists():
+        try:
+            old = json.loads(LEGACY_FILE.read_text(encoding="utf-8"))
+            return old, old.get("nationRows", []), old.get("itemRows", [])
+        except (json.JSONDecodeError, OSError):
+            pass
+    return {}, [], []
+
+
+def json_bytes(value: dict) -> bytes:
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+
+def write_year_shards(nation_rows: list[dict], item_rows: list[dict]) -> list[str]:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    files: list[str] = []
+    years = sorted({row["year"] for row in nation_rows} | {row["year"] for row in item_rows})
+    for year in years:
+        year_nation = [row for row in nation_rows if row["year"] == year]
+        year_items = [row for row in item_rows if row["year"] == year]
+        payload = {"year": year, "nationRows": year_nation, "itemRows": year_items}
+        encoded = json_bytes(payload)
+        if len(encoded) > MAX_SHARD_BYTES:
+            raise RuntimeError(
+                f"{year}년 데이터 파일이 {len(encoded) / 1024 / 1024:.1f}MiB로 "
+                "90MiB를 초과했습니다. 국가별 분할 저장이 추가로 필요합니다."
+            )
+        filename = f"trade-data-{year}.json"
+        (DATA_DIR / filename).write_bytes(encoded)
+        files.append(filename)
+        print(f"저장 shard: {filename} | {len(encoded) / 1024 / 1024:.2f} MiB")
+    return files
 
 
 def main() -> int:
@@ -184,84 +225,76 @@ def main() -> int:
     if not key_value:
         print("ERROR: GitHub Secret CUSTOMS_API_KEY가 설정되지 않았습니다.", file=sys.stderr)
         return 2
-    # data.go.kr may provide a URL-encoded key. Decode once, then encode as a query value.
     service_key = urllib.parse.unquote(key_value)
-
     now = datetime.now(timezone.utc)
-    latest_window = latest_complete_month_window(now)
-    if OUTPUT.exists():
-        try:
-            old = json.loads(OUTPUT.read_text(encoding="utf-8"))
-        except (json.JSONDecodeError, OSError):
-            old = {}
-    else:
-        old = {}
-
-    bootstrap_complete = bool(old.get("meta", {}).get("bootstrapComplete"))
+    old_manifest, old_nation, old_items = load_old_data()
+    bootstrap_complete = bool(old_manifest.get("meta", {}).get("bootstrapComplete"))
     if bootstrap_complete:
-        windows = [latest_window]
-        nation_rows = list(old.get("nationRows", []))
-        item_rows = list(old.get("itemRows", []))
-        country_codes = {
-            str(row.get("countryCode", "")).upper()
-            for row in nation_rows + item_rows
-            if row.get("countryCode")
-        }
+        windows = [refresh_window(now)]
+        selected_codes = [str(code).upper() for code in old_manifest.get("meta", {}).get("selectedCountryCodes", [])]
     else:
         windows = completed_year_windows(now, int(os.getenv("BOOTSTRAP_YEARS", "5")))
-        windows.append(latest_window)
-        nation_rows = []
-        item_rows = []
-        country_codes = set()
+        current_start, current_end = refresh_window(now)
+        if int(current_start[:4]) == now.year:
+            windows.append((current_start, current_end))
+        selected_codes = []
 
     print(f"수집 기간: {', '.join(f'{a}~{b}' for a, b in windows)}")
-    refreshed_months = set()
-    fresh_nation = []
-    fresh_items = []
+    fresh_nation: list[dict] = []
+    refreshed_years = set()
     for start, end in windows:
-        for year in range(int(start[:4]), int(end[:4]) + 1):
-            for month in range(1, 13):
-                month_value = yyyymm(year, month)
-                if start <= month_value <= end:
-                    refreshed_months.add(month_value)
-        new_rows = call_nation(start, end, service_key)
-        fresh_nation.extend(new_rows)
-        country_codes.update(row["countryCode"] for row in new_rows)
-        print(f"국가별 API {start}~{end}: {len(new_rows):,}행")
+        refreshed_years.add(start[:4])
+        rows = call_nation(start, end, service_key)
+        fresh_nation.extend(rows)
+        print(f"국가별 API {start}~{end}: {len(rows):,}행")
 
-    country_codes = {code for code in country_codes if len(code) == 2 and code.isalpha()}
-    if not country_codes:
-        raise RuntimeError("국가별 API 응답에서 국가코드를 확인하지 못했습니다. 품목별 API 수집을 중단합니다.")
+    nation_rows = [row for row in old_nation if row["year"] not in refreshed_years]
+    nation_rows = aggregate_nation(nation_rows + fresh_nation)
 
-    item_windows = windows if not bootstrap_complete else [latest_window]
-    for start, end in item_windows:
-        print(f"품목별 API 수집 시작: {start}~{end}, 국가 {len(country_codes):,}개")
-        for index, code in enumerate(sorted(country_codes), start=1):
+    if not selected_codes:
+        scores: dict[str, int] = {}
+        for row in nation_rows:
+            code = row["countryCode"]
+            if len(code) == 2 and code.isalpha():
+                scores[code] = scores.get(code, 0) + numeric(row.get("exportUsd")) + numeric(row.get("importUsd"))
+        selected_codes = [
+            code for code, _ in sorted(scores.items(), key=lambda pair: (-pair[1], pair[0]))[:TOP_COUNTRIES]
+        ]
+    selected_set = set(selected_codes)
+    if not selected_set:
+        raise RuntimeError("국가별 API에서 상위 국가를 선정하지 못했습니다.")
+
+    print(f"품목별 API 대상: 무역액 상위 {len(selected_codes)}개국")
+    fresh_items: list[dict] = []
+    for start, end in windows:
+        year = start[:4]
+        print(f"품목별 API 수집 시작: {start}~{end}, 국가 {len(selected_codes):,}개")
+        for index, code in enumerate(selected_codes, start=1):
             rows = call_items(start, end, code, service_key)
             fresh_items.extend(rows)
             country_label = rows[0]["countryName"] if rows else code
-            print(f"  진행: {index}/{len(country_codes)}개 국가 | {code} ({country_label}) | {len(rows):,}행")
+            print(f"  진행: {index}/{len(selected_codes)}개 국가 | {code} ({country_label}) | {len(rows):,}행")
 
-    nation_rows = [row for row in nation_rows if row.get("year", "").replace(".", "") not in refreshed_months]
-    nation_rows.extend(fresh_nation)
-    item_rows = [row for row in item_rows if row.get("year", "").replace(".", "") not in refreshed_months]
-    item_rows.extend(fresh_items)
+    item_rows = [row for row in old_items if row["year"] not in refreshed_years]
+    item_rows = aggregate_items(item_rows + fresh_items)
+    nation_rows = [row for row in nation_rows if row["countryCode"] and row["countryCode"].isalpha()]
+    item_rows = [row for row in item_rows if row["countryCode"] in selected_set]
 
-    # De-duplicate stable row keys. Last fetched version wins.
-    nation_map = {nation_key(row): row for row in nation_rows}
-    item_map = {item_key(row): row for row in item_rows}
-    nation_rows = sorted(nation_map.values(), key=lambda r: (r["year"], r["countryCode"]))
-    item_rows = sorted(item_map.values(), key=lambda r: (r["year"], r["countryCode"], r["hsCode"]))
-
-    payload = {
+    files = write_year_shards(nation_rows, item_rows)
+    manifest = {
         "status": "ready",
         "meta": {
             "provider": "관세청",
             "collectedAt": datetime.now(timezone.utc).isoformat(),
-            "latestCompleteMonth": latest_window[1],
+            "latestCompleteMonth": refresh_window(now)[1],
             "bootstrapComplete": True,
             "nationRows": len(nation_rows),
             "itemRows": len(item_rows),
+            "selectedCountryCount": len(selected_codes),
+            "selectedCountryCodes": selected_codes,
+            "selectionMethod": f"초기 수집 기간 국가별 수출액+수입액 합계 상위 {len(selected_codes)}개국",
+            "aggregation": "월별 원천 데이터를 연도·국가·HS코드 단위로 합산",
+            "shardCount": len(files),
             "currency": "USD",
             "exportPriceBasis": "FOB",
             "importPriceBasis": "CIF",
@@ -269,15 +302,19 @@ def main() -> int:
                 "https://www.data.go.kr/data/15101612/openapi.do",
                 "https://www.data.go.kr/data/15100475/openapi.do",
             ],
-            "note": "산업군 통계는 공식 HS-MTI 매핑 검증 전까지 생성하지 않습니다.",
+            "note": "산업군 통계는 공식 HS-MTI 매핑 검증 전까지 생성하지 않습니다."
         },
-        "nationRows": nation_rows,
-        "itemRows": item_rows,
+        "files": files
     }
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    (DATA_DIR / "manifest.json").write_bytes(json_bytes(manifest))
+    # Remove obsolete files created by earlier versions; retain only current manifest shards.
+    keep = set(files) | {"manifest.json"}
+    for path in DATA_DIR.glob("trade-data*.json"):
+        if path.name not in keep:
+            path.unlink(missing_ok=True)
     print(f"저장 완료: 국가별 {len(nation_rows):,}행 / 품목별 {len(item_rows):,}행")
-    print(f"파일 크기: {OUTPUT.stat().st_size / (1024 * 1024):.2f} MiB")
+    print(f"국가별 API 대상: 전체 / 품목별 API 대상: 상위 {len(selected_codes)}개국")
+    print(f"분할 파일 수: {len(files)}")
     return 0
 
 
