@@ -9,9 +9,14 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: customs-data-collection
+  cancel-in-progress: false
+
 jobs:
   collect:
     runs-on: ubuntu-latest
+    timeout-minutes: 360
 
     steps:
       - name: Checkout repository
@@ -25,7 +30,8 @@ jobs:
       - name: Collect customs data
         env:
           CUSTOMS_API_KEY: ${{ secrets.CUSTOMS_API_KEY }}
-        run: python scripts/collect_customs.py
+          CUSTOMS_API_DELAY_SECONDS: "1.0"
+        run: python -u scripts/collect_customs.py
 
       - name: Commit updated data
         run: |
