@@ -263,7 +263,16 @@
         });
       }
     }
-    const fourDigit = items.filter(item => item.code.length === 4);
+    const fourDigitMap = new Map();
+    items.forEach(item => {
+      const code = item.code.slice(0, 4);
+      if (code.length !== 4) return;
+      const group = fourDigitMap.get(code) || { code, name: item.name, exportUsd: 0, importUsd: 0 };
+      group.exportUsd += item.exportUsd;
+      group.importUsd += item.importUsd;
+      fourDigitMap.set(code, group);
+    });
+    const fourDigit = [...fourDigitMap.values()].map(item => ({ ...item, tradeUsd: item.exportUsd + item.importUsd }));
     const kpis = document.querySelectorAll("#page-industry .kpi-card .kpi-value");
     document.querySelector("#page-industry .data-tag")?.replaceChildren(document.createTextNode(`데이터 연결 완료 · ${rows.length.toLocaleString("ko-KR")}개 품목 관측치`));
     const maxExport = [...fourDigit].sort((a, b) => b.exportUsd - a.exportUsd)[0];
@@ -279,16 +288,19 @@
     const selected = selector.value;
     const codes = new Map();
     rows.forEach(row => {
-      if (row.hsCode) codes.set(String(row.hsCode), row.itemName || "품목명 미제공");
+      if (!row.hsCode) return;
+      const code = String(row.hsCode);
+      const item = codes.get(code) || { name: row.itemName || "품목명 미제공", trade: 0 };
+      item.trade += number(row.exportUsd) + number(row.importUsd);
+      codes.set(code, item);
     });
-    if (selector.options.length !== codes.size + 1) {
-      selector.innerHTML = "";
-      const placeholder = document.createElement("option"); placeholder.value = ""; placeholder.textContent = "HS 품목코드 선택"; selector.appendChild(placeholder);
-      [...codes.entries()].sort((a, b) => a[0].localeCompare(b[0])).forEach(([code, name]) => {
-        const option = document.createElement("option"); option.value = code; option.textContent = `${code} · ${name}`; selector.appendChild(option);
-      });
-      selector.value = codes.has(selected) ? selected : "";
-    }
+    const rankedCodes = [...codes.entries()].sort((a, b) => b[1].trade - a[1].trade);
+    selector.innerHTML = "";
+    const placeholder = document.createElement("option"); placeholder.value = ""; placeholder.textContent = "HS 품목코드 선택"; selector.appendChild(placeholder);
+    rankedCodes.forEach(([code, item]) => {
+      const option = document.createElement("option"); option.value = code; option.textContent = `${code} · ${item.name}`; selector.appendChild(option);
+    });
+    selector.value = codes.has(selected) ? selected : (rankedCodes[0]?.[0] || "");
     const code = selector.value;
     const countryRows = code ? rows.filter(row => String(row.hsCode) === code) : [];
     const map = new Map();
@@ -356,6 +368,8 @@
         itemRows: shardPayloads.flatMap(shard => shard.itemRows || [])
       };
       if (status) status.textContent = "데이터 연결 완료";
+      const statusMessage = document.querySelector(".status-card p");
+      if (statusMessage) statusMessage.textContent = "관세청 실제 데이터가 연결되었습니다. 페이지별 분석 화면에서 확인할 수 있습니다.";
       document.querySelector(".live-indicator").innerHTML = "<i></i> 데이터 연결";
       document.querySelector(".status-card .status-dot")?.style.setProperty("background", "#24b6a4");
       const stamp = manifest.meta?.collectedAt ? new Date(manifest.meta.collectedAt).toLocaleString("ko-KR") : "수집일 미상";
@@ -366,6 +380,8 @@
     } catch (error) {
       tradeData = null;
       if (status) status.textContent = "데이터 연결 실패";
+      const statusMessage = document.querySelector(".status-card p");
+      if (statusMessage) statusMessage.textContent = "데이터 파일을 불러오지 못했습니다. 새로고침 후에도 반복되면 Actions 실행 상태를 확인해 주세요.";
       document.querySelector(".live-indicator").innerHTML = "<i></i> 연결 실패";
       document.querySelector(".status-card .status-dot")?.style.setProperty("background", "#e05252");
       showToast(error.message.includes("아직 수집") ? error.message : "데이터 파일을 불러오지 못했습니다. GitHub Actions 실행 상태를 확인해 주세요.");
