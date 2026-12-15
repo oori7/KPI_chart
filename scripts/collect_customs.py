@@ -206,19 +206,48 @@ def write_year_shards(nation_rows: list[dict], item_rows: list[dict]) -> list[st
     for year in years:
         year_nation = [row for row in nation_rows if row["year"] == year]
         year_items = [row for row in item_rows if row["year"] == year]
-        payload = {"year": year, "nationRows": year_nation, "itemRows": year_items}
-        encoded = json_bytes(payload)
-        if len(encoded) > MAX_SHARD_BYTES:
-            raise RuntimeError(
-                f"{year}년 데이터 파일이 {len(encoded) / 1024 / 1024:.1f}MiB로 "
-                "90MiB를 초과했습니다. 국가별 분할 저장이 추가로 필요합니다."
-            )
-        filename = f"trade-data-{year}.json"
-        (DATA_DIR / filename).write_bytes(encoded)
-        files.append(filename)
-        print(f"저장 shard: {filename} | {len(encoded) / 1024 / 1024:.2f} MiB")
-    return files
+        country_codes = sorted(
+            {row["countryCode"] for row in year_nation}
+            | {row["countryCode"] for row in year_items}
+        )
+        sequence = 0
 
+        def emit(codes: list[str], nation_subset: list[dict], item_subset: list[dict]) -> None:
+            nonlocal sequence
+            payload = {"year": year, "nationRows": nation_subset, "itemRows": item_subset}
+            encoded = json_bytes(payload)
+            if len(encoded) <= MAX_SHARD_BYTES:
+                sequence += 1
+                filename = f"trade-data-{year}-{sequence:03d}.json"
+                (DATA_DIR / filename).write_bytes(encoded)
+                files.append(filename)
+                print(f"저장 shard: {filename} | {len(encoded) / 1024 / 1024:.2f} MiB")
+                return
+
+            if len(codes) > 1:
+                midpoint = len(codes) // 2
+                left, right = codes[:midpoint], codes[midpoint:]
+                left_set, right_set = set(left), set(right)
+                emit(left, [r for r in nation_subset if r["countryCode"] in left_set],
+                     [r for r in item_subset if r["countryCode"] in left_set])
+                emit(right, [r for r in nation_subset if r["countryCode"] in right_set],
+                     [r for r in item_subset if r["countryCode"] in right_set])
+                return
+
+            if len(item_subset) > 1:
+                midpoint = len(item_subset) // 2
+                emit(codes, nation_subset, item_subset[:midpoint])
+                emit(codes, [], item_subset[midpoint:])
+                return
+
+            raise RuntimeError(
+                f"{year}년 단일 국가 데이터도 {len(encoded) / 1024 / 1024:.1f}MiB입니다. "
+                "GitHub 파일 제한을 넘지 않도록 추가 압축이 필요합니다."
+            )
+
+        if country_codes:
+            emit(country_codes, year_nation, year_items)
+    return files
 
 def main() -> int:
     key_value = os.getenv("CUSTOMS_API_KEY", "").strip()
