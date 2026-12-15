@@ -57,7 +57,7 @@
 
         <div class="filter-bar">
           <label class="filter-field"><span>분석 기간</span><select id="periodSelect"><option value="5">최근 5개 완결 연도</option><option value="3">최근 3개 완결 연도</option><option value="1">최근 1개 완결 연도</option></select></label>
-          <label class="filter-field"><span>통화 단위</span><select id="currencySelect"><option value="USD">USD · 달러</option><option value="KRW">KRW · 원화</option></select></label>
+          <div class="filter-field"><span>통화 단위</span><strong>USD · 천 달러(K)</strong></div>
           <div class="filter-note"><span class="tiny-lock">◷</span> 기간·통화 선택은 데이터 연결 후 적용됩니다.</div>
         </div>
 
@@ -98,6 +98,7 @@
               </div>
               <div class="map-legend"><span><i class="legend-dot blue"></i> 교역액 기준</span><span>원 크기: 금액 규모</span><span>데이터 연결 후 표시</span></div>
             </div>
+            <div id="mapExtremes" class="map-extremes" aria-live="polite"></div>
           </article>
           <article class="panel insight-panel">
             <div class="panel-heading"><div><h2>무역 집중도</h2><p>국가별 의존도 지표</p></div><span class="info-pill">HHI</span></div>
@@ -118,7 +119,7 @@
         <div class="page-heading"><div><div class="eyebrow">INDUSTRY ANALYTICS</div><h1>HS 품목별 무역 현황</h1><p class="page-description">HS 코드별 수출입 규모를 확인합니다. 산업군 분석은 공식 HS-MTI 매핑 검증 후 제공합니다.</p></div></div>
         <div class="filter-bar">
           <label class="filter-field"><span>분석 기간</span><select class="sync-period"><option value="5">최근 5개 완결 연도</option><option value="3">최근 3개 완결 연도</option><option value="1">최근 1개 완결 연도</option></select></label>
-          <label class="filter-field"><span>통화 단위</span><select class="sync-currency"><option value="USD">USD · 달러</option><option value="KRW">KRW · 원화</option></select></label>
+          <div class="filter-field"><span>통화 단위</span><strong>USD · 천 달러(K)</strong></div>
           <div class="filter-note">HS Code 기반 산업군 매핑 데이터 연결 전</div>
         </div>
         <div class="section-title-row"><div><h2>HS 품목 핵심 지표</h2><p>HS 4단위 품목 기준 (산업군 분류와 별도)</p></div><span class="data-tag"><i></i> 데이터 대기 중</span></div>
@@ -143,7 +144,7 @@
         <div class="filter-bar dependency-filters">
           <label class="filter-field"><span>HS 품목코드</span><select id="industrySelect"><option value="">품목 데이터 수집 대기</option></select></label>
           <label class="filter-field"><span>분석 기간</span><select class="sync-period"><option value="5">최근 5개 완결 연도</option><option value="3">최근 3개 완결 연도</option><option value="1">최근 1개 완결 연도</option></select></label>
-          <label class="filter-field"><span>통화 단위</span><select class="sync-currency"><option value="USD">USD · 달러</option><option value="KRW">KRW · 원화</option></select></label>
+          <div class="filter-field"><span>통화 단위</span><strong>USD · 천 달러(K)</strong></div>
         </div>
         <article class="panel chart-panel">
           <div class="panel-heading"><div><h2>선택 HS 품목의 주요 교역국 TOP 20</h2><p>전체 교역국 중 교역액 상위 20개 국가</p></div><span class="info-pill">TOP 20</span></div>
@@ -163,8 +164,8 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <dialog id="infoDialog" class="info-dialog">
     <div class="dialog-head"><div><span class="eyebrow">DATA POLICY</span><h2>데이터 표시 원칙</h2></div><button class="close-dialog" id="closeDialog" aria-label="닫기">×</button></div>
-    <p>관세청 API 데이터는 GitHub Actions가 수집하고 JSON 파일로 저장합니다. 화면에는 실제 수집된 데이터만 표시합니다. 환율 API는 아직 연결되지 않았습니다.</p>
-    <ul><li>실제 데이터가 연결되지 않은 수치에는 대시(—)를 표시합니다.</li><li>예시 통계나 임의의 순위는 생성하지 않습니다.</li><li>HS 품목 통계와 산업군 통계를 구분하며, 공식 HS-MTI 매핑 검증 전에는 산업군 값을 만들지 않습니다.</li><li>KRW 환산은 검증된 환율 데이터가 연결된 후 제공됩니다.</li></ul>
+    <p>관세청 API 데이터는 GitHub Actions가 수집하고 JSON 파일로 저장합니다. 화면에는 실제 수집된 데이터만 표시하며, 금액은 USD 천 달러(K) 단위로 제공합니다.</p>
+    <ul><li>실제 데이터가 연결되지 않은 수치에는 대시(—)를 표시합니다.</li><li>예시 통계나 임의의 순위는 생성하지 않습니다.</li><li>HS 품목 통계와 산업군 통계를 구분하며, 공식 HS-MTI 매핑 검증 전에는 산업군 값을 만들지 않습니다.</li><li>원화 환산 기능은 제공하지 않으며, 검증되지 않은 환율을 사용하지 않습니다.</li></ul>
     <div class="dialog-links"><a href="https://www.data.go.kr/data/15101612/openapi.do" target="_blank" rel="noreferrer">관세청 국가별 수출입 API ↗</a><a href="https://www.data.go.kr/data/15100475/openapi.do" target="_blank" rel="noreferrer">관세청 품목별 국가별 수출입 API ↗</a><a href="https://github.com/komsitr/country-centroid" target="_blank" rel="noreferrer">국가별 좌표 데이터 출처 ↗</a><a href="https://ecos.bok.or.kr/" target="_blank" rel="noreferrer">한국은행 ECOS ↗</a></div>
   </dialog>
   <script src="assets/app.js"></script>
