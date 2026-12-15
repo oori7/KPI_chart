@@ -6,6 +6,7 @@ No synthetic records or inferred HS-to-industry mappings are generated.
 """
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import sys
@@ -21,8 +22,8 @@ BASE = "https://apis.data.go.kr/1220000"
 NATION_URL = f"{BASE}/nationtrade/getNationtradeList"
 ITEM_URL = f"{BASE}/nitemtrade/getNitemtradeList"
 OUTPUT = Path(__file__).resolve().parents[1] / "data" / "trade-data.json"
-API_DELAY_SECONDS = float(os.getenv("CUSTOMS_API_DELAY_SECONDS", "0.12"))
-RETRY_COUNT = 3
+API_DELAY_SECONDS = float(os.getenv("CUSTOMS_API_DELAY_SECONDS", "1.0"))
+RETRY_COUNT = 5
 
 
 def month_index(year: int, month: int) -> int:
@@ -100,14 +101,16 @@ def fetch_xml(url: str, params: dict[str, str], service_key: str) -> list[ET.Ele
                 items = root.findall(".//items/item")
             time.sleep(API_DELAY_SECONDS)
             return items
-        except (urllib.error.URLError, TimeoutError, ET.ParseError, RuntimeError) as exc:
+        except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException, ET.ParseError, RuntimeError) as exc:
             raw_message = str(exc)
             encoded_key = urllib.parse.quote(service_key, safe="")
             last_error_message = raw_message.replace(service_key, "[REDACTED]").replace(encoded_key, "[REDACTED]")
             if isinstance(exc, RuntimeError) and "오류 10:" in str(exc):
                 break
             if attempt + 1 < RETRY_COUNT:
-                time.sleep(2 ** attempt)
+                wait_seconds = min(2 ** (attempt + 1), 30)
+                print(f"  재시도 {attempt + 1}/{RETRY_COUNT - 1}: {last_error_message} ({wait_seconds}초 후)", file=sys.stderr)
+                time.sleep(wait_seconds)
     raise RuntimeError(f"API 요청 실패 ({url.rsplit('/', 1)[-1]}): {last_error_message}")
 
 
@@ -236,8 +239,8 @@ def main() -> int:
         for index, code in enumerate(sorted(country_codes), start=1):
             rows = call_items(start, end, code, service_key)
             fresh_items.extend(rows)
-            if index % 25 == 0 or index == len(country_codes):
-                print(f"  진행: {index}/{len(country_codes)}개 국가, 최근 응답 {len(rows):,}행")
+            country_label = rows[0]["countryName"] if rows else code
+            print(f"  진행: {index}/{len(country_codes)}개 국가 | {code} ({country_label}) | {len(rows):,}행")
 
     nation_rows = [row for row in nation_rows if row.get("year", "").replace(".", "") not in refreshed_months]
     nation_rows.extend(fresh_nation)
