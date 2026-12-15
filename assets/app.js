@@ -25,6 +25,7 @@
     breadcrumb.textContent = pageNames[key];
     document.getElementById("sidebar").classList.remove("open");
     window.scrollTo({ top: 0, behavior: "smooth" });
+    renderActivePage();
   }
 
   navItems.forEach(item => item.addEventListener("click", () => showPage(item.dataset.page)));
@@ -37,7 +38,7 @@
       button.addEventListener("click", () => {
         group.querySelectorAll("button").forEach(b => b.classList.remove("selected"));
         button.classList.add("selected");
-        if (tradeData) renderAll();
+        if (tradeData) renderActivePage();
         else showToast("실제 데이터 수집 후 선택한 기준으로 표시됩니다.");
       });
     });
@@ -45,21 +46,11 @@
 
   document.getElementById("periodSelect").addEventListener("change", () => {
     document.querySelectorAll(".sync-period").forEach(el => { el.value = document.getElementById("periodSelect").value; });
-    renderAll();
+    renderActivePage();
   });
   document.querySelectorAll(".sync-period").forEach(el => el.addEventListener("change", () => {
     document.getElementById("periodSelect").value = el.selectedIndex === 0 ? "5" : el.selectedIndex === 1 ? "3" : "1";
-    renderAll();
-  }));
-  document.getElementById("currencySelect").addEventListener("change", () => {
-    if (document.getElementById("currencySelect").value === "KRW") {
-      document.getElementById("currencySelect").value = "USD";
-      showToast("검증된 환율 데이터가 없어 USD만 표시합니다. 원화 환산은 수행하지 않았습니다.");
-    }
-  });
-  document.querySelectorAll(".sync-currency").forEach(el => el.addEventListener("change", () => {
-    el.value = "USD";
-    showToast("검증된 환율 데이터가 없어 USD만 표시합니다.");
+    renderActivePage();
   }));
 
   const dialog = document.getElementById("infoDialog");
@@ -106,7 +97,7 @@
   function selectedMetric(groupName, fallback = "trade") {
     return document.querySelector(`.segmented[data-segment="${groupName}"] .selected`)?.dataset.value || fallback;
   }
-  function formatUsd(value) { return `$${fmt.format(Math.round(value))}`; }
+  function formatUsd(value) { return `${fmt.format(Math.round(value / 1000))}K`; }
   function setText(element, value) { if (element) element.textContent = value; }
   function replaceEmpty(container, message) {
     if (!container) return;
@@ -123,7 +114,7 @@
     table.className = "data-table";
     const thead = document.createElement("thead");
     const head = document.createElement("tr");
-    ["순위", "국가", "수출액(USD)", "수입액(USD)", "교역액(USD)"].forEach(label => {
+    ["순위", "국가", "수출액(USD·K)", "수입액(USD·K)", "교역액(USD·K)"].forEach(label => {
       const th = document.createElement("th"); th.textContent = label; head.appendChild(th);
     });
     thead.appendChild(head); table.appendChild(thead);
@@ -175,11 +166,34 @@
     if (legend) legend.innerHTML = `<span><i class="legend-dot ${metric === "import" ? "teal" : "blue"}"></i> ${metric === "export" ? "수출액" : metric === "import" ? "수입액" : "교역액"} 기준</span><span>원 크기: 금액 규모</span><span>${plotted.length.toLocaleString("ko-KR")}개국 표시</span>`;
   }
 
+  function renderMapExtremes(countries) {
+    const host = document.getElementById("mapExtremes");
+    if (!host) return;
+    host.innerHTML = "";
+    const positive = countries.filter(row => row.exportUsd > 0 || row.importUsd > 0);
+    if (!positive.length) return;
+    const stats = [
+      { label: "최대 수출국", row: [...positive].sort((a,b) => b.exportUsd-a.exportUsd)[0], key: "exportUsd" },
+      { label: "최소 수출국", row: [...positive].filter(r => r.exportUsd > 0).sort((a,b) => a.exportUsd-b.exportUsd)[0], key: "exportUsd" },
+      { label: "최대 수입국", row: [...positive].sort((a,b) => b.importUsd-a.importUsd)[0], key: "importUsd" },
+      { label: "최소 수입국", row: [...positive].filter(r => r.importUsd > 0).sort((a,b) => a.importUsd-b.importUsd)[0], key: "importUsd" }
+    ];
+    stats.forEach(stat => {
+      if (!stat.row) return;
+      const card = document.createElement("div"); card.className = "map-extreme";
+      const label = document.createElement("span"); label.textContent = stat.label;
+      const country = document.createElement("b"); country.textContent = `${stat.row.name} (${stat.row.code})`;
+      const value = document.createElement("strong"); value.textContent = formatUsd(stat.row[stat.key]);
+      card.append(label, country, value); host.appendChild(card);
+    });
+  }
+
   function renderOverview() {
     const years = selectedYears();
     const rows = (tradeData.nationRows || []).filter(row => inSelectedPeriod(row, years));
     const countries = aggregateCountries(rows);
     renderTradeMap(countries);
+    renderMapExtremes(countries);
     const totalExport = countries.reduce((sum, row) => sum + row.exportUsd, 0);
     const totalImport = countries.reduce((sum, row) => sum + row.importUsd, 0);
     const kpis = document.querySelectorAll("#page-overview .kpi-card .kpi-value");
@@ -202,7 +216,8 @@
       hhiPanel.append(title, desc);
     }
     const tag = document.querySelector("#page-overview .data-tag");
-    if (tag) tag.textContent = `${rows.length.toLocaleString("ko-KR")}개 국가·월별 관측치`;
+    if (tag) tag.textContent = `데이터 연결 완료 · ${rows.length.toLocaleString("ko-KR")}개 관측치`;
+    kpis.forEach(el => el.classList.remove("muted-value"));
   }
   function aggregateItems(rows) {
     const map = new Map();
@@ -250,10 +265,11 @@
     }
     const fourDigit = items.filter(item => item.code.length === 4);
     const kpis = document.querySelectorAll("#page-industry .kpi-card .kpi-value");
+    document.querySelector("#page-industry .data-tag")?.replaceChildren(document.createTextNode(`데이터 연결 완료 · ${rows.length.toLocaleString("ko-KR")}개 품목 관측치`));
     const maxExport = [...fourDigit].sort((a, b) => b.exportUsd - a.exportUsd)[0];
     const maxImport = [...fourDigit].sort((a, b) => b.importUsd - a.importUsd)[0];
     const maxTrade = [...fourDigit].sort((a, b) => b.tradeUsd - a.tradeUsd)[0];
-    [maxExport, maxImport, maxTrade].forEach((item, i) => setText(kpis[i], item ? `${item.code} ${item.name}` : "—"));
+    [maxExport, maxImport, maxTrade].forEach((item, i) => { setText(kpis[i], item ? `${item.code} ${item.name}` : "—"); if (item) kpis[i].classList.remove("muted-value"); });
   }
   function renderDependency() {
     if (!tradeData) return;
@@ -307,7 +323,13 @@
       }
     }
   }
-  function renderAll() { renderOverview(); renderIndustry(); renderDependency(); }
+  function renderActivePage() {
+    if (!tradeData) return;
+    const active = document.querySelector(".page.active")?.id;
+    if (active === "page-overview") renderOverview();
+    else if (active === "page-industry") renderIndustry();
+    else if (active === "page-dependency") renderDependency();
+  }
 
   async function loadData() {
     const status = document.querySelector(".status-card .status-top");
@@ -335,15 +357,17 @@
       };
       if (status) status.textContent = "데이터 연결 완료";
       document.querySelector(".live-indicator").innerHTML = "<i></i> 데이터 연결";
+      document.querySelector(".status-card .status-dot")?.style.setProperty("background", "#24b6a4");
       const stamp = manifest.meta?.collectedAt ? new Date(manifest.meta.collectedAt).toLocaleString("ko-KR") : "수집일 미상";
       const foot = document.querySelector(".sidebar-foot");
       if (foot) foot.innerHTML = `K-TRADE INSIGHT <span>${stamp}</span>`;
-      renderAll();
+      renderActivePage();
       showToast(`관세청 데이터 ${stamp} 기준으로 불러왔습니다.`);
     } catch (error) {
       tradeData = null;
-      if (status) status.textContent = "데이터 수집 대기";
-      document.querySelector(".live-indicator").innerHTML = "<i></i> 연결 대기";
+      if (status) status.textContent = "데이터 연결 실패";
+      document.querySelector(".live-indicator").innerHTML = "<i></i> 연결 실패";
+      document.querySelector(".status-card .status-dot")?.style.setProperty("background", "#e05252");
       showToast(error.message.includes("아직 수집") ? error.message : "데이터 파일을 불러오지 못했습니다. GitHub Actions 실행 상태를 확인해 주세요.");
     }
   }
