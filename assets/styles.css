@@ -26,3 +26,19 @@
 .trade-bubble:hover, .trade-bubble:focus { fill-opacity: .9 !important; stroke: #243b63; stroke-width: 2.5; outline: none; }
 .map-empty[hidden] { display: none; }
 .map-legend { z-index: 1; }
+
+
+/* Readable numeric values and country extrema */
+.kpi-value:not(.muted-value) { color: #172338; }
+.data-table td { color: #172338; font-weight: 650; }
+.data-table th { color: #46556b; }
+.hs-rank-row span { color: #344054; }
+.hs-rank-row b { color: #101828; font-weight: 800; }
+.mini-stat b { color: #172338; font-weight: 800; }
+.filter-field strong { color: #25344b; font-size: 12px; font-weight: 750; white-space: nowrap; }
+.map-extremes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.map-extreme { min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid #e5eaf1; border-radius: 9px; background: #fbfcfe; }
+.map-extreme span { color: #53647b; font-size: 10px; font-weight: 700; }
+.map-extreme b { color: #172338; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-extreme strong { color: #101828; font-size: 13px; font-weight: 850; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) { .map-extremes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
