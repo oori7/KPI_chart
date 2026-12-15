@@ -19,3 +19,10 @@
 .large-empty > h3 { margin: 18px 0 4px; font-size: 14px; color: #344054; }
 .empty-message { margin: auto; color: #8792a2; text-align: center; font-size: 13px; }
 @media (max-width: 640px) { .hs-rank-row { align-items: flex-start; flex-direction: column; gap: 5px; } }
+
+/* Country trade bubble map */
+#tradeBubbles { pointer-events: visiblePainted; }
+.trade-bubble { cursor: pointer; transition: r .15s ease, fill-opacity .15s ease; }
+.trade-bubble:hover, .trade-bubble:focus { fill-opacity: .9 !important; stroke: #243b63; stroke-width: 2.5; outline: none; }
+.map-empty[hidden] { display: none; }
+.map-legend { z-index: 1; }
