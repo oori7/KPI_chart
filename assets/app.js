@@ -274,11 +274,23 @@
     const status = document.querySelector(".status-card .status-top");
     try {
       if (status) status.textContent = "데이터 확인 중";
-      const response = await fetch(`data/trade-data.json?ts=${Date.now()}`, { cache: "no-store" });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const payload = await response.json();
-      if (!payload || payload.status === "pending") throw new Error("아직 수집된 데이터가 없습니다.");
-      tradeData = payload;
+      const stampQuery = Date.now();
+      const manifestResponse = await fetch(`data/manifest.json?ts=${stampQuery}`, { cache: "no-store" });
+      if (!manifestResponse.ok) throw new Error(`manifest HTTP ${manifestResponse.status}`);
+      const manifest = await manifestResponse.json();
+      if (!manifest || manifest.status !== "ready" || !Array.isArray(manifest.files)) {
+        throw new Error("아직 수집된 데이터가 없습니다.");
+      }
+      const shardPayloads = await Promise.all(manifest.files.map(async file => {
+        const response = await fetch(`data/${encodeURIComponent(file)}?ts=${stampQuery}`, { cache: "no-store" });
+        if (!response.ok) throw new Error(`${file} HTTP ${response.status}`);
+        return response.json();
+      }));
+      tradeData = {
+        ...manifest,
+        nationRows: shardPayloads.flatMap(shard => shard.nationRows || []),
+        itemRows: shardPayloads.flatMap(shard => shard.itemRows || [])
+      };
       if (status) status.textContent = "데이터 연결 완료";
       document.querySelector(".live-indicator").innerHTML = "<i></i> 데이터 연결";
       const stamp = payload.meta?.collectedAt ? new Date(payload.meta.collectedAt).toLocaleString("ko-KR") : "수집일 미상";
