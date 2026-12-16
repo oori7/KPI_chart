@@ -216,7 +216,7 @@
     const host=document.querySelector(".ranking-panel .empty-table");if(!host)return;host.innerHTML="";
     if(!countries.length){replaceEmpty(host,"표시할 국가별 실제 수출입 데이터가 없습니다.");return;}
     const ranked=[...countries].sort((a,b)=>tradeValue(b,metric)-tradeValue(a,metric)).slice(0,10);
-    const width=1040,height=410,left=86,right=24,top=30,bottom=86,plotW=width-left-right,plotH=height-top-bottom;
+    const width=1040,height=430,left=86,right=24,top=30,bottom=120,plotW=width-left-right,plotH=height-top-bottom;
     const values=ranked.map(row=>tradeValue(row,metric)),max=Math.max(...values,1);
     const svg=document.createElementNS(svgNS,"svg");svg.setAttribute("viewBox",`0 0 ${width} ${height}`);svg.setAttribute("class","industry-bar-svg country-ranking-svg");svg.setAttribute("role","img");
     svg.setAttribute("aria-label",`국가별 ${metric==="export"?"수출액":metric==="import"?"수입액":"교역액"} TOP 10`);
@@ -228,7 +228,7 @@
       const bar=document.createElementNS(svgNS,"rect");bar.setAttribute("x",x);bar.setAttribute("y",y);bar.setAttribute("width",barW);bar.setAttribute("height",Math.max(1,bh));bar.setAttribute("rx",5);bar.setAttribute("class",metric==="export"?"bar-export":metric==="import"?"bar-import":"bar-trade");
       const title=document.createElementNS(svgNS,"title");title.textContent=`${row.name}: ${formatUsd(value)}`;bar.appendChild(title);svg.appendChild(bar);
       const val=document.createElementNS(svgNS,"text");val.setAttribute("x",x+barW/2);val.setAttribute("y",Math.max(top+12,y-8));val.setAttribute("text-anchor","middle");val.setAttribute("class","chart-value-label");val.textContent=fmt.format(Math.round(value/1000));svg.appendChild(val);
-      const name=document.createElementNS(svgNS,"text");name.setAttribute("x",left+slot*index+slot/2);name.setAttribute("y",top+plotH+22);name.setAttribute("text-anchor","middle");name.setAttribute("class","chart-category-label");name.textContent=row.name;svg.appendChild(name);});
+      const name=document.createElementNS(svgNS,"text");name.setAttribute("x",left+slot*index+slot/2);name.setAttribute("y",top+plotH+20);name.setAttribute("text-anchor","end");name.setAttribute("transform",`rotate(-35 ${left+slot*index+slot/2} ${top+plotH+20})`);name.setAttribute("class","chart-category-label");name.textContent=row.name;svg.appendChild(name);});
     host.appendChild(svg);
   }
 
