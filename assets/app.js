@@ -133,39 +133,45 @@
   const svgNS = "http://www.w3.org/2000/svg";
   let countryCoordinates = {};
   function renderTradeMap(countries) {
-    const svg = document.querySelector(".world-outline");
-    const layer = document.getElementById("tradeBubbles");
-    const empty = document.querySelector(".map-empty");
-    if (!svg || !layer) return;
-    layer.innerHTML = "";
-    const metric = selectedMetric("map", "trade");
-    const plotted = countries.map(row => ({ ...row, value: tradeValue(row, metric), point: countryCoordinates[row.code] }))
-      .filter(row => row.point && row.value > 0);
-    if (empty) empty.hidden = plotted.length > 0;
-    if (!plotted.length) return;
-    const maxValue = Math.max(...plotted.map(row => row.value));
-    plotted.forEach(row => {
-      const x = 40 + ((row.point.lon + 180) / 360) * 820;
-      const y = 20 + ((80 - row.point.lat) / 140) * 360;
-      const radius = 3 + 15 * Math.sqrt(row.value / maxValue);
-      const circle = document.createElementNS(svgNS, "circle");
-      circle.setAttribute("cx", x.toFixed(1));
-      circle.setAttribute("cy", y.toFixed(1));
-      circle.setAttribute("r", radius.toFixed(1));
-      circle.setAttribute("fill", metric === "export" ? "#4f83f1" : metric === "import" ? "#27b5a4" : "#6686d9");
-      circle.setAttribute("fill-opacity", metric === "trade" ? "0.48" : "0.55");
-      circle.setAttribute("stroke", "#ffffff");
-      circle.setAttribute("stroke-width", "1.5");
-      circle.setAttribute("class", "trade-bubble");
-      circle.setAttribute("tabindex", "0");
-      circle.setAttribute("aria-label", `${row.name} (${row.code}): ${formatUsd(row.value)}`);
-      const title = document.createElementNS(svgNS, "title");
-      title.textContent = `${row.name} (${row.code})\\n수출: ${formatUsd(row.exportUsd)}\\n수입: ${formatUsd(row.importUsd)}\\n교역: ${formatUsd(row.tradeUsd)}`;
-      circle.appendChild(title);
+    const svg=document.querySelector(".world-outline"),layer=document.getElementById("tradeBubbles");
+    const empty=document.querySelector(".map-empty"),map=document.querySelector(".map-placeholder");
+    if(!svg||!layer||!map)return;
+    layer.innerHTML="";
+    const metric=selectedMetric("map","trade");
+    const plotted=countries.map(row=>({...row,value:tradeValue(row,metric),point:countryCoordinates[row.code]})).filter(row=>row.point&&row.value>0);
+    if(empty)empty.hidden=plotted.length>0;
+    let tooltip=document.getElementById("mapCountryTooltip");
+    if(!tooltip){tooltip=document.createElement("div");tooltip.id="mapCountryTooltip";tooltip.className="map-country-tooltip";tooltip.setAttribute("role","status");map.appendChild(tooltip);}
+    tooltip.hidden=true;
+    if(!plotted.length)return;
+    const maxValue=Math.max(...plotted.map(row=>row.value));
+    const showTooltip=(row,event)=>{
+      tooltip.innerHTML="";
+      const heading=document.createElement("b");heading.textContent=`${row.name} (${row.code})`;
+      const grid=document.createElement("div");grid.className="map-tooltip-grid";
+      [["수출액",row.exportUsd],["수입액",row.importUsd],["교역액",row.tradeUsd]].forEach(([label,value])=>{
+        const line=document.createElement("div"),key=document.createElement("span"),amount=document.createElement("strong");
+        key.textContent=label;amount.textContent=formatUsd(value);line.append(key,amount);grid.appendChild(line);
+      });
+      tooltip.append(heading,grid);tooltip.hidden=false;
+      const rect=map.getBoundingClientRect(),cx=event?.clientX??rect.left+rect.width/2,cy=event?.clientY??rect.top+rect.height/2;
+      tooltip.style.left=Math.max(8,Math.min(rect.width-208,cx-rect.left+12))+"px";
+      tooltip.style.top=Math.max(8,Math.min(rect.height-112,cy-rect.top+12))+"px";
+    };
+    plotted.forEach(row=>{
+      const x=40+((row.point.lon+180)/360)*820,y=20+((80-row.point.lat)/140)*360,radius=3+15*Math.sqrt(row.value/maxValue);
+      const circle=document.createElementNS(svgNS,"circle");
+      circle.setAttribute("cx",x.toFixed(1));circle.setAttribute("cy",y.toFixed(1));circle.setAttribute("r",radius.toFixed(1));
+      circle.setAttribute("fill",metric==="export"?"#4f83f1":metric==="import"?"#27b5a4":"#6686d9");
+      circle.setAttribute("fill-opacity",metric==="trade"?"0.48":"0.55");circle.setAttribute("stroke","#fff");circle.setAttribute("stroke-width","1.5");
+      circle.setAttribute("class","trade-bubble");circle.setAttribute("tabindex","0");
+      circle.setAttribute("aria-label",`${row.name}. 수출액 ${formatUsd(row.exportUsd)}, 수입액 ${formatUsd(row.importUsd)}, 교역액 ${formatUsd(row.tradeUsd)}`);
+      circle.addEventListener("pointerenter",event=>showTooltip(row,event));circle.addEventListener("pointermove",event=>showTooltip(row,event));
+      circle.addEventListener("pointerleave",()=>{tooltip.hidden=true;});circle.addEventListener("focus",event=>showTooltip(row,event));circle.addEventListener("blur",()=>{tooltip.hidden=true;});
       layer.appendChild(circle);
     });
-    const legend = document.querySelector(".map-legend");
-    if (legend) legend.innerHTML = `<span><i class="legend-dot ${metric === "import" ? "teal" : "blue"}"></i> ${metric === "export" ? "수출액" : metric === "import" ? "수입액" : "교역액"} 기준</span><span>원 크기: 금액 규모</span><span>${plotted.length.toLocaleString("ko-KR")}개국 표시</span>`;
+    const legend=document.querySelector(".map-legend");
+    if(legend)legend.innerHTML=`<span><i class="legend-dot ${metric==="import"?"teal":"blue"}"></i> ${metric==="export"?"수출액":metric==="import"?"수입액":"교역액"} 기준</span><span>원 크기: 금액 규모</span><span>${plotted.length.toLocaleString("ko-KR")}개국 표시</span>`;
   }
 
   function renderMapExtremes(countries) {
@@ -201,26 +207,31 @@
     const kpis = document.querySelectorAll("#page-overview .kpi-card .kpi-value");
     [totalExport, totalImport, totalExport + totalImport, totalExport - totalImport].forEach((value, i) => setText(kpis[i], formatUsd(value)));
     const selectedRank = selectedMetric("country-rank", "trade");
-    const emptyTable = document.querySelector(".ranking-panel .empty-table");
-    if (emptyTable) { emptyTable.innerHTML = ""; emptyTable.appendChild(makeTable(countries, selectedRank)); }
-    const exportLeader = [...countries].sort((a, b) => b.exportUsd - a.exportUsd)[0];
-    const importLeader = [...countries].sort((a, b) => b.importUsd - a.importUsd)[0];
-    const mini = document.querySelectorAll(".insight-panel .mini-stat b");
-    setText(mini[0], exportLeader ? `${exportLeader.name} (${exportLeader.code})` : "—");
-    setText(mini[1], importLeader ? `${importLeader.name} (${importLeader.code})` : "—");
-    const hhi = (key, total) => total ? countries.reduce((sum, row) => sum + Math.pow(row[key] / total * 100, 2), 0) : null;
-    const hhiPanel = document.querySelector(".insight-panel .empty-chart");
-    if (hhiPanel) {
-      hhiPanel.innerHTML = "";
-      const title = document.createElement("b"); title.textContent = countries.length ? "국가별 수출·수입 HHI" : "분석할 데이터가 없습니다";
-      const desc = document.createElement("p");
-      desc.textContent = countries.length ? `수출 HHI ${fmt.format(hhi("exportUsd", totalExport))} · 수입 HHI ${fmt.format(hhi("importUsd", totalImport))} (0~10,000)` : "국가별 수출입 비중이 계산되면 집중도 지표를 확인할 수 있습니다.";
-      hhiPanel.append(title, desc);
-    }
+    renderCountryRankingChart(countries, selectedRank);
     const tag = document.querySelector("#page-overview .data-tag");
     if (tag) tag.textContent = `데이터 연결 완료 · ${rows.length.toLocaleString("ko-KR")}개 관측치`;
     kpis.forEach(el => el.classList.remove("muted-value"));
   }
+  function renderCountryRankingChart(countries,metric){
+    const host=document.querySelector(".ranking-panel .empty-table");if(!host)return;host.innerHTML="";
+    if(!countries.length){replaceEmpty(host,"표시할 국가별 실제 수출입 데이터가 없습니다.");return;}
+    const ranked=[...countries].sort((a,b)=>tradeValue(b,metric)-tradeValue(a,metric)).slice(0,10);
+    const width=1040,height=410,left=86,right=24,top=30,bottom=86,plotW=width-left-right,plotH=height-top-bottom;
+    const values=ranked.map(row=>tradeValue(row,metric)),max=Math.max(...values,1);
+    const svg=document.createElementNS(svgNS,"svg");svg.setAttribute("viewBox",`0 0 ${width} ${height}`);svg.setAttribute("class","industry-bar-svg country-ranking-svg");svg.setAttribute("role","img");
+    svg.setAttribute("aria-label",`국가별 ${metric==="export"?"수출액":metric==="import"?"수입액":"교역액"} TOP 10`);
+    for(let tick=0;tick<=4;tick++){const y=top+plotH-tick/4*plotH;const line=document.createElementNS(svgNS,"line");line.setAttribute("x1",left);line.setAttribute("x2",width-right);line.setAttribute("y1",y);line.setAttribute("y2",y);line.setAttribute("class","chart-gridline");svg.appendChild(line);
+      const label=document.createElementNS(svgNS,"text");label.setAttribute("x",left-12);label.setAttribute("y",y+4);label.setAttribute("text-anchor","end");label.setAttribute("class","chart-axis-label");label.textContent=fmt.format(Math.round(max*tick/4/1000))+"K";svg.appendChild(label);}
+    const axis=document.createElementNS(svgNS,"text");axis.setAttribute("x",18);axis.setAttribute("y",top+plotH/2);axis.setAttribute("transform",`rotate(-90 18 ${top+plotH/2})`);axis.setAttribute("class","chart-axis-title");axis.textContent="금액 (USD · K)";svg.appendChild(axis);
+    const slot=plotW/ranked.length,barW=Math.min(58,slot*.6);
+    ranked.forEach((row,index)=>{const value=values[index],bh=value/max*plotH,x=left+slot*index+(slot-barW)/2,y=top+plotH-bh;
+      const bar=document.createElementNS(svgNS,"rect");bar.setAttribute("x",x);bar.setAttribute("y",y);bar.setAttribute("width",barW);bar.setAttribute("height",Math.max(1,bh));bar.setAttribute("rx",5);bar.setAttribute("class",metric==="export"?"bar-export":metric==="import"?"bar-import":"bar-trade");
+      const title=document.createElementNS(svgNS,"title");title.textContent=`${row.name}: ${formatUsd(value)}`;bar.appendChild(title);svg.appendChild(bar);
+      const val=document.createElementNS(svgNS,"text");val.setAttribute("x",x+barW/2);val.setAttribute("y",Math.max(top+12,y-8));val.setAttribute("text-anchor","middle");val.setAttribute("class","chart-value-label");val.textContent=fmt.format(Math.round(value/1000));svg.appendChild(val);
+      const name=document.createElementNS(svgNS,"text");name.setAttribute("x",left+slot*index+slot/2);name.setAttribute("y",top+plotH+22);name.setAttribute("text-anchor","middle");name.setAttribute("class","chart-category-label");name.textContent=row.name;svg.appendChild(name);});
+    host.appendChild(svg);
+  }
+
   function aggregateItems(rows) {
     const map = new Map();
     rows.forEach(row => {
@@ -284,14 +295,14 @@
     for (let tick=0;tick<=4;tick++) {
       const y=top+plotH-(tick/4)*plotH;
       const line=document.createElementNS(svgNS,"line"); line.setAttribute("x1",left);line.setAttribute("x2",width-right);line.setAttribute("y1",y);line.setAttribute("y2",y);line.setAttribute("class","chart-gridline");svg.appendChild(line);
-      const label=document.createElementNS(svgNS,"text");label.setAttribute("x",left-12);label.setAttribute("y",y+4);label.setAttribute("text-anchor","end");label.setAttribute("class","chart-axis-label");label.textContent=fmt.format(Math.round(step*tick/1000))+"K";svg.appendChild(label);
+      const label=document.createElementNS(svgNS,"text");label.setAttribute("x",left-12);label.setAttribute("y",y+4);label.setAttribute("text-anchor","end");label.setAttribute("class","chart-axis-label");label.textContent=fmt.format(Math.round(step*tick/1000000))+"M";svg.appendChild(label);
     }
-    const axis=document.createElementNS(svgNS,"text");axis.setAttribute("x",18);axis.setAttribute("y",top+plotH/2);axis.setAttribute("transform",`rotate(-90 18 ${top+plotH/2})`);axis.setAttribute("class","chart-axis-title");axis.textContent=titleText;svg.appendChild(axis);
+    const axis=document.createElementNS(svgNS,"text");axis.setAttribute("x",18);axis.setAttribute("y",top+plotH/2);axis.setAttribute("transform",`rotate(-90 18 ${top+plotH/2})`);axis.setAttribute("class","chart-axis-title");axis.textContent="금액 (USD · M)";svg.appendChild(axis);
     const slot=plotW/items.length, barW=Math.min(54,slot*0.58);
     items.forEach((item,index)=>{
       const value=values[index], bh=value/max*plotH, x=left+slot*index+(slot-barW)/2, y=top+plotH-bh;
       const bar=document.createElementNS(svgNS,"rect");bar.setAttribute("x",x);bar.setAttribute("y",y);bar.setAttribute("width",barW);bar.setAttribute("height",Math.max(1,bh));bar.setAttribute("rx",5);bar.setAttribute("class",metric==="export"?"bar-export":metric==="import"?"bar-import":"bar-trade");svg.appendChild(bar);
-      const val=document.createElementNS(svgNS,"text");val.setAttribute("x",x+barW/2);val.setAttribute("y",Math.max(top+12,y-8));val.setAttribute("text-anchor","middle");val.setAttribute("class","chart-value-label");val.textContent=fmt.format(Math.round(value/1000));svg.appendChild(val);
+      const val=document.createElementNS(svgNS,"text");val.setAttribute("x",x+barW/2);val.setAttribute("y",Math.max(top+12,y-8));val.setAttribute("text-anchor","middle");val.setAttribute("class","chart-value-label");val.textContent=fmt.format(Math.round(value/1000000));svg.appendChild(val);
       const name=document.createElementNS(svgNS,"text");name.setAttribute("x",left+slot*index+slot/2);name.setAttribute("y",top+plotH+22);name.setAttribute("text-anchor","middle");name.setAttribute("class","chart-category-label");name.textContent=item.name;svg.appendChild(name);
       const code=document.createElementNS(svgNS,"text");code.setAttribute("x",left+slot*index+slot/2);code.setAttribute("y",top+plotH+40);code.setAttribute("text-anchor","middle");code.setAttribute("class","chart-code-label");code.textContent="MTI "+item.code;svg.appendChild(code);
     });
