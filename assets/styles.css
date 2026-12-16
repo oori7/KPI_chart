@@ -42,3 +42,37 @@
 .map-extreme b { color: #172338; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .map-extreme strong { color: #101828; font-size: 13px; font-weight: 850; font-variant-numeric: tabular-nums; }
 @media (max-width: 760px) { .map-extremes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+
+/* MTI industry analytics */
+.industry-bar-svg { display:block; width:100%; min-width:820px; height:auto; overflow:visible; }
+.chart-gridline { stroke:#e8edf4; stroke-width:1; }
+.chart-axis-label { fill:#526176; font-size:12px; font-weight:600; }
+.chart-axis-title { fill:#334155; font-size:12px; font-weight:700; }
+.chart-value-label { fill:#182438; font-size:11px; font-weight:800; }
+.chart-category-label { fill:#25344b; font-size:12px; font-weight:700; }
+.chart-code-label { fill:#718096; font-size:10px; }
+.bar-export { fill:#4f83f1; }
+.bar-import { fill:#20a995; }
+.bar-trade { fill:#697fc8; }
+#page-industry .large-empty { display:block; overflow-x:auto; }
+#page-industry .mapping-note, #page-dependency .mapping-note { margin:0 0 12px; color:#53647b; font-size:12px; line-height:1.6; }
+#page-dependency .segmented { margin:0 0 14px; }
+.industry-country-panels { display:grid; gap:10px; margin-top:14px; }
+.industry-country-card { border:1px solid #e5eaf1; border-radius:12px; overflow:hidden; background:#fff; }
+.industry-country-card.selected { border-color:#9bb6f3; box-shadow:0 0 0 2px rgba(79,131,241,.08); }
+.industry-country-toggle { width:100%; display:flex; align-items:center; gap:12px; padding:14px 16px; border:0; background:#fff; color:#1d2939; cursor:pointer; text-align:left; }
+.industry-country-toggle:hover { background:#f8faff; }
+.industry-country-rank { color:#718096; font-size:12px; font-weight:800; min-width:24px; }
+.industry-country-toggle b { flex:1; font-size:14px; }
+.industry-country-toggle strong { color:#172338; font-size:13px; font-variant-numeric:tabular-nums; }
+.industry-country-body { padding:0 16px 16px; }
+.industry-country-chart { overflow-x:auto; }
+.country-share-svg { min-width:1050px; }
+.chart-legend { display:flex; gap:18px; align-items:center; margin:6px 0 12px; color:#53647b; font-size:11px; font-weight:650; }
+.chart-legend span { display:flex; align-items:center; gap:6px; }
+#page-dependency .data-tag { white-space:nowrap; }
+@media(max-width:760px) {
+  .industry-country-toggle { padding:12px; }
+  .industry-country-body { padding:0 10px 12px; }
+}
