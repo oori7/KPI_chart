@@ -323,11 +323,11 @@
     const topTrade=[...data.items].sort((a,b)=>b.tradeUsd-a.tradeUsd)[0];
     [topExport,topImport,topTrade].forEach((item,i)=>{setText(kpis[i],item?item.name:"—");if(item)kpis[i].classList.remove("muted-value");});
     const labels=document.querySelectorAll("#page-industry .kpi-card .kpi-foot");
-    [topExport,topImport,topTrade].forEach((item,i)=>setText(labels[i],item?formatUsd(item.exportUsd+(i===1?item.importUsd:i===2?item.importUsd:0)):"실제 데이터 없음"));
+    [topExport,topImport,topTrade].forEach((item,i)=>setText(labels[i],item?formatUsd(i===0?item.exportUsd:i===1?item.importUsd:item.tradeUsd):"실제 데이터 없음"));
     const tag=document.querySelector("#page-industry .data-tag");
     if(tag)tag.textContent=`MTI 매핑 완료 · ${data.matchedRows.toLocaleString("ko-KR")}행 / 미매핑 ${data.unmatchedRows.toLocaleString("ko-KR")}행`;
     const target=document.querySelector("#page-industry .chart-panel .large-empty");
-    if(target){target.innerHTML="";const note=document.createElement("p");note.className="mapping-note";note.textContent="공식 MTI 1단위 대분류 10개 기준 · HS-MTI 연계표와 정확히 일치하는 HS 코드만 집계합니다.";target.appendChild(note);renderVerticalBars(target,ranked,metric);}
+    if(target){target.innerHTML="";renderVerticalBars(target,ranked,metric);const note=document.createElement("p");note.className="mapping-note";note.textContent="공식 MTI 1단위 대분류 10개 기준 · HS-MTI 연계표와 정확히 일치하는 HS 코드만 집계합니다.";target.appendChild(note);}
     const title=document.querySelector("#page-industry .chart-panel h2");
     if(title)title.textContent=`산업군 ${metric==="export"?"수출액":metric==="import"?"수입액":"교역액"} TOP 10`;
   }
