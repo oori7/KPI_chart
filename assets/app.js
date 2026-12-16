@@ -314,6 +314,12 @@
   }
 
   function renderIndustry() {
+    if (!mtiMapping) {
+      const target=document.querySelector("#page-industry .chart-panel .large-empty");
+      replaceEmpty(target,"data/mti-hsk-mapping-2026.json 파일을 GitHub 저장소 data 폴더에 추가하면 공식 MTI 산업군 통계가 표시됩니다.");
+      const tag=document.querySelector("#page-industry .data-tag"); if(tag)tag.textContent="공식 MTI 매핑 파일 추가 필요";
+      return;
+    }
     const data=mtiDataForPeriod();
     const metric=selectedMetric("industry-rank","trade");
     const ranked=[...data.items].sort((a,b)=>tradeValue(b,metric)-tradeValue(a,metric)).slice(0,10);
@@ -332,6 +338,11 @@
     if(title)title.textContent=`산업군 ${metric==="export"?"수출액":metric==="import"?"수입액":"교역액"} TOP 10`;
   }
   function renderDependency() {
+    if (!mtiMapping) {
+      replaceEmpty(document.getElementById("industryCountryPanels"),"data/mti-hsk-mapping-2026.json 파일을 GitHub 저장소 data 폴더에 추가하면 산업군별 국가 TOP 20 그래프 10개가 표시됩니다.");
+      const tag=document.querySelector("#page-dependency .data-tag"); if(tag)tag.textContent="공식 MTI 매핑 파일 추가 필요";
+      return;
+    }
     const data=mtiDataForPeriod();
     const metric=selectedMetric("dependency-rank","trade");
     const ranked=[...data.items].sort((a,b)=>tradeValue(b,metric)-tradeValue(a,metric)).slice(0,10);
