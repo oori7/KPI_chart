@@ -1,8 +1,8 @@
 (() => {
   const pageNames = {
     overview: "국가별 무역 현황",
-    industry: "HS 품목별 무역 현황",
-    dependency: "HS 품목·국가별 분석"
+    industry: "MTI 산업군별 무역 현황",
+    dependency: "MTI 산업군·국가별 분석"
   };
   const navItems = [...document.querySelectorAll(".nav-item")];
   const pages = [...document.querySelectorAll(".page")];
@@ -10,6 +10,9 @@
   const toast = document.getElementById("toast");
   const fmt = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 0 });
   let tradeData = null;
+  let mtiMapping = null;
+  let industryCache = null;
+  let selectedIndustryCode = null;
   let toastTimer;
 
   function showToast(message) {
@@ -59,7 +62,6 @@
   dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
 
   document.getElementById("refreshButton").addEventListener("click", loadData);
-  document.getElementById("industrySelect").addEventListener("change", renderDependency);
 
   function number(value) {
     const n = Number(value);
@@ -231,109 +233,130 @@
     });
     return [...map.values()].map(item => ({ ...item, tradeUsd: item.exportUsd + item.importUsd }));
   }
-  function renderIndustry() {
+  function mtiDataForPeriod() {
+    const count = Number(document.getElementById("periodSelect").value || 5);
+    if (industryCache && industryCache.count === count) return industryCache;
     const years = selectedYears();
-    const rows = (tradeData.itemRows || []).filter(row => inSelectedPeriod(row, years));
-    const items = aggregateItems(rows);
-    const byLength = new Map();
-    items.forEach(item => {
-      const list = byLength.get(item.code.length) || [];
-      list.push(item); byLength.set(item.code.length, list);
-    });
-    const target = document.querySelector("#page-industry .chart-panel .large-empty");
-    if (target) {
-      target.innerHTML = "";
-      if (!items.length) replaceEmpty(target, "품목별 국가별 API 데이터가 아직 수집되지 않았습니다.");
-      else {
-        const note = document.createElement("p"); note.className = "mapping-note";
-        note.textContent = "아래는 HS 코드별 품목 통계입니다. 검증된 HS-MTI 매핑 전이므로 산업별 통계로 해석하지 않습니다.";
-        target.appendChild(note);
-        [...byLength.keys()].sort((a, b) => a - b).forEach(length => {
-          const heading = document.createElement("h3"); heading.textContent = `HS ${length}단위 TOP 10`;
-          target.appendChild(heading);
-          const table = document.createElement("div"); table.className = "hs-rank-list";
-          const metric = selectedMetric("industry-rank", "trade");
-          byLength.get(length).sort((a, b) => tradeValue(b, metric) - tradeValue(a, metric)).slice(0, 10).forEach(item => {
-            const line = document.createElement("div"); line.className = "hs-rank-row";
-            const label = document.createElement("span"); label.textContent = `${item.code} · ${item.name}`;
-            const value = document.createElement("b"); value.textContent = formatUsd(item.tradeUsd);
-            line.append(label, value); table.appendChild(line);
-          });
-          target.appendChild(table);
-        });
-      }
+    const totals = new Map();
+    const countries = new Map();
+    let matchedRows = 0, unmatchedRows = 0;
+    for (const row of (tradeData.itemRows || [])) {
+      if (!inSelectedPeriod(row, years)) continue;
+      const hs = String(row.hsCode || "").trim();
+      const mti1 = mtiMapping?.hskToMti1?.[hs];
+      if (!mti1) { unmatchedRows++; continue; }
+      matchedRows++;
+      const name = mtiMapping.mti1Names[mti1];
+      if (!name) { unmatchedRows++; continue; }
+      const exp = number(row.exportUsd), imp = number(row.importUsd);
+      const total = totals.get(mti1) || { code: mti1, name, exportUsd: 0, importUsd: 0 };
+      total.exportUsd += exp; total.importUsd += imp; totals.set(mti1, total);
+      const key = mti1 + "|" + countryCode(row);
+      const country = countries.get(key) || { industryCode: mti1, code: countryCode(row), name: countryName(row), exportUsd: 0, importUsd: 0 };
+      country.exportUsd += exp; country.importUsd += imp; countries.set(key, country);
     }
-    const fourDigitMap = new Map();
-    items.forEach(item => {
-      const code = item.code.slice(0, 4);
-      if (code.length !== 4) return;
-      const group = fourDigitMap.get(code) || { code, name: item.name, exportUsd: 0, importUsd: 0 };
-      group.exportUsd += item.exportUsd;
-      group.importUsd += item.importUsd;
-      fourDigitMap.set(code, group);
+    const items = [...totals.values()].map(item => ({ ...item, tradeUsd: item.exportUsd + item.importUsd }));
+    const byIndustry = new Map();
+    for (const country of countries.values()) {
+      const list = byIndustry.get(country.industryCode) || [];
+      list.push({ ...country, tradeUsd: country.exportUsd + country.importUsd });
+      byIndustry.set(country.industryCode, list);
+    }
+    industryCache = { count, items, byIndustry, matchedRows, unmatchedRows };
+    return industryCache;
+  }
+
+  function renderVerticalBars(container, items, metric, titleText = "금액 (USD · K)") {
+    if (!container) return;
+    container.innerHTML = "";
+    if (!items.length) { replaceEmpty(container, "공식 MTI 매핑에 해당하는 실제 데이터가 없습니다."); return; }
+    const width = 1040, height = 430, left = 82, right = 24, top = 34, bottom = 112;
+    const plotW = width-left-right, plotH = height-top-bottom;
+    const values = items.map(item => metric === "export" ? item.exportUsd : metric === "import" ? item.importUsd : item.tradeUsd);
+    const max = Math.max(...values, 1);
+    const step = max / 4;
+    const svg = document.createElementNS(svgNS, "svg");
+    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    svg.setAttribute("class", "industry-bar-svg");
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", titleText);
+    for (let tick=0;tick<=4;tick++) {
+      const y=top+plotH-(tick/4)*plotH;
+      const line=document.createElementNS(svgNS,"line"); line.setAttribute("x1",left);line.setAttribute("x2",width-right);line.setAttribute("y1",y);line.setAttribute("y2",y);line.setAttribute("class","chart-gridline");svg.appendChild(line);
+      const label=document.createElementNS(svgNS,"text");label.setAttribute("x",left-12);label.setAttribute("y",y+4);label.setAttribute("text-anchor","end");label.setAttribute("class","chart-axis-label");label.textContent=fmt.format(Math.round(step*tick/1000))+"K";svg.appendChild(label);
+    }
+    const axis=document.createElementNS(svgNS,"text");axis.setAttribute("x",18);axis.setAttribute("y",top+plotH/2);axis.setAttribute("transform",`rotate(-90 18 ${top+plotH/2})`);axis.setAttribute("class","chart-axis-title");axis.textContent=titleText;svg.appendChild(axis);
+    const slot=plotW/items.length, barW=Math.min(54,slot*0.58);
+    items.forEach((item,index)=>{
+      const value=values[index], bh=value/max*plotH, x=left+slot*index+(slot-barW)/2, y=top+plotH-bh;
+      const bar=document.createElementNS(svgNS,"rect");bar.setAttribute("x",x);bar.setAttribute("y",y);bar.setAttribute("width",barW);bar.setAttribute("height",Math.max(1,bh));bar.setAttribute("rx",5);bar.setAttribute("class",metric==="export"?"bar-export":metric==="import"?"bar-import":"bar-trade");svg.appendChild(bar);
+      const val=document.createElementNS(svgNS,"text");val.setAttribute("x",x+barW/2);val.setAttribute("y",Math.max(top+12,y-8));val.setAttribute("text-anchor","middle");val.setAttribute("class","chart-value-label");val.textContent=fmt.format(Math.round(value/1000));svg.appendChild(val);
+      const name=document.createElementNS(svgNS,"text");name.setAttribute("x",left+slot*index+slot/2);name.setAttribute("y",top+plotH+22);name.setAttribute("text-anchor","middle");name.setAttribute("class","chart-category-label");name.textContent=item.name;svg.appendChild(name);
+      const code=document.createElementNS(svgNS,"text");code.setAttribute("x",left+slot*index+slot/2);code.setAttribute("y",top+plotH+40);code.setAttribute("text-anchor","middle");code.setAttribute("class","chart-code-label");code.textContent="MTI "+item.code;svg.appendChild(code);
     });
-    const fourDigit = [...fourDigitMap.values()].map(item => ({ ...item, tradeUsd: item.exportUsd + item.importUsd }));
-    const kpis = document.querySelectorAll("#page-industry .kpi-card .kpi-value");
-    document.querySelector("#page-industry .data-tag")?.replaceChildren(document.createTextNode(`데이터 연결 완료 · ${rows.length.toLocaleString("ko-KR")}개 품목 관측치`));
-    const maxExport = [...fourDigit].sort((a, b) => b.exportUsd - a.exportUsd)[0];
-    const maxImport = [...fourDigit].sort((a, b) => b.importUsd - a.importUsd)[0];
-    const maxTrade = [...fourDigit].sort((a, b) => b.tradeUsd - a.tradeUsd)[0];
-    [maxExport, maxImport, maxTrade].forEach((item, i) => { setText(kpis[i], item ? `${item.code} ${item.name}` : "—"); if (item) kpis[i].classList.remove("muted-value"); });
+    container.appendChild(svg);
+  }
+
+  function renderCountryShareChart(container, countries) {
+    if (!container) return;
+    container.innerHTML = "";
+    if (!countries.length) { replaceEmpty(container, "해당 산업군의 국가별 실제 수출입 데이터가 없습니다."); return; }
+    const totalExport=countries.reduce((sum,row)=>sum+row.exportUsd,0);
+    const totalImport=countries.reduce((sum,row)=>sum+row.importUsd,0);
+    const ranked=[...countries].sort((a,b)=>b.tradeUsd-a.tradeUsd).slice(0,20);
+    const width=1200,height=470,left=72,right=20,top=28,bottom=145,plotW=width-left-right,plotH=height-top-bottom;
+    const svg=document.createElementNS(svgNS,"svg");svg.setAttribute("viewBox",`0 0 ${width} ${height}`);svg.setAttribute("class","industry-bar-svg country-share-svg");svg.setAttribute("role","img");svg.setAttribute("aria-label","상위 20개국 수출입 비중");
+    for(let tick=0;tick<=4;tick++){const y=top+plotH-(tick/4)*plotH;const line=document.createElementNS(svgNS,"line");line.setAttribute("x1",left);line.setAttribute("x2",width-right);line.setAttribute("y1",y);line.setAttribute("y2",y);line.setAttribute("class","chart-gridline");svg.appendChild(line);const label=document.createElementNS(svgNS,"text");label.setAttribute("x",left-10);label.setAttribute("y",y+4);label.setAttribute("text-anchor","end");label.setAttribute("class","chart-axis-label");label.textContent=(tick*25)+"%";svg.appendChild(label);}
+    const axis=document.createElementNS(svgNS,"text");axis.setAttribute("x",17);axis.setAttribute("y",top+plotH/2);axis.setAttribute("transform",`rotate(-90 17 ${top+plotH/2})`);axis.setAttribute("class","chart-axis-title");axis.textContent="전체 산업군 수출입 중 비중";svg.appendChild(axis);
+    const slot=plotW/ranked.length,barW=Math.min(18,slot*0.3);
+    ranked.forEach((row,index)=>{const cx=left+slot*index+slot/2;const expShare=totalExport?row.exportUsd/totalExport*100:0;const impShare=totalImport?row.importUsd/totalImport*100:0;[[expShare,cx-barW-1,"bar-export"],[impShare,cx+1,"bar-import"]].forEach(([share,x,cls])=>{const bh=share/100*plotH;const bar=document.createElementNS(svgNS,"rect");bar.setAttribute("x",x);bar.setAttribute("y",top+plotH-bh);bar.setAttribute("width",barW);bar.setAttribute("height",Math.max(1,bh));bar.setAttribute("rx",3);bar.setAttribute("class",cls);const title=document.createElementNS(svgNS,"title");title.textContent=`${row.name}: ${cls==="bar-export"?"수출":"수입"} ${share.toFixed(2)}%`;bar.appendChild(title);svg.appendChild(bar);});const label=document.createElementNS(svgNS,"text");label.setAttribute("x",cx);label.setAttribute("y",top+plotH+18);label.setAttribute("text-anchor","end");label.setAttribute("transform",`rotate(-45 ${cx} ${top+plotH+18})`);label.setAttribute("class","chart-category-label");label.textContent=row.name;svg.appendChild(label);});
+    container.appendChild(svg);
+  }
+
+  function renderIndustry() {
+    const data=mtiDataForPeriod();
+    const metric=selectedMetric("industry-rank","trade");
+    const ranked=[...data.items].sort((a,b)=>tradeValue(b,metric)-tradeValue(a,metric)).slice(0,10);
+    const kpis=document.querySelectorAll("#page-industry .kpi-card .kpi-value");
+    const topExport=[...data.items].sort((a,b)=>b.exportUsd-a.exportUsd)[0];
+    const topImport=[...data.items].sort((a,b)=>b.importUsd-a.importUsd)[0];
+    const topTrade=[...data.items].sort((a,b)=>b.tradeUsd-a.tradeUsd)[0];
+    [topExport,topImport,topTrade].forEach((item,i)=>{setText(kpis[i],item?item.name:"—");if(item)kpis[i].classList.remove("muted-value");});
+    const labels=document.querySelectorAll("#page-industry .kpi-card .kpi-foot");
+    [topExport,topImport,topTrade].forEach((item,i)=>setText(labels[i],item?formatUsd(item.exportUsd+(i===1?item.importUsd:i===2?item.importUsd:0)):"실제 데이터 없음"));
+    const tag=document.querySelector("#page-industry .data-tag");
+    if(tag)tag.textContent=`MTI 매핑 완료 · ${data.matchedRows.toLocaleString("ko-KR")}행 / 미매핑 ${data.unmatchedRows.toLocaleString("ko-KR")}행`;
+    const target=document.querySelector("#page-industry .chart-panel .large-empty");
+    if(target){target.innerHTML="";const note=document.createElement("p");note.className="mapping-note";note.textContent="공식 MTI 1단위 대분류 10개 기준 · HS-MTI 연계표와 정확히 일치하는 HS 코드만 집계합니다.";target.appendChild(note);renderVerticalBars(target,ranked,metric);}
+    const title=document.querySelector("#page-industry .chart-panel h2");
+    if(title)title.textContent=`산업군 ${metric==="export"?"수출액":metric==="import"?"수입액":"교역액"} TOP 10`;
   }
   function renderDependency() {
-    if (!tradeData) return;
-    const years = selectedYears();
-    const rows = (tradeData.itemRows || []).filter(row => inSelectedPeriod(row, years));
-    const selector = document.getElementById("industrySelect");
-    const selected = selector.value;
-    const codes = new Map();
-    rows.forEach(row => {
-      if (!row.hsCode) return;
-      const code = String(row.hsCode);
-      const item = codes.get(code) || { name: row.itemName || "품목명 미제공", trade: 0 };
-      item.trade += number(row.exportUsd) + number(row.importUsd);
-      codes.set(code, item);
+    const data=mtiDataForPeriod();
+    const metric=selectedMetric("dependency-rank","trade");
+    const ranked=[...data.items].sort((a,b)=>tradeValue(b,metric)-tradeValue(a,metric)).slice(0,10);
+    const host=document.getElementById("industryCountryPanels");
+    if(!host)return;
+    host.innerHTML="";
+    if(!ranked.length){replaceEmpty(host,"공식 MTI 매핑에 해당하는 산업군 데이터가 없습니다.");return;}
+    if(!selectedIndustryCode||!ranked.some(item=>item.code===selectedIndustryCode))selectedIndustryCode=ranked[0].code;
+    ranked.forEach((industry,index)=>{
+      const panel=document.createElement("article");panel.className="industry-country-card"+(industry.code===selectedIndustryCode?" selected":"");
+      const header=document.createElement("button");header.type="button";header.className="industry-country-toggle";header.setAttribute("aria-expanded",industry.code===selectedIndustryCode?"true":"false");
+      const label=document.createElement("span");label.className="industry-country-rank";label.textContent=String(index+1).padStart(2,"0");
+      const name=document.createElement("b");name.textContent=industry.name;
+      const amount=document.createElement("strong");amount.textContent=formatUsd(tradeValue(industry,metric));
+      header.append(label,name,amount);header.addEventListener("click",()=>{selectedIndustryCode=industry.code;renderDependency();});
+      panel.appendChild(header);
+      const body=document.createElement("div");body.className="industry-country-body";body.hidden=industry.code!==selectedIndustryCode;
+      const countries=data.byIndustry.get(industry.code)||[];
+      const description=document.createElement("p");description.className="mapping-note";description.textContent="국가 TOP 20 · 수출 비중은 해당 산업군 전체 수출액, 수입 비중은 해당 산업군 전체 수입액 대비 비율입니다. 분모는 수집 대상 상위 150개국 기준입니다.";body.appendChild(description);
+      const legend=document.createElement("div");legend.className="chart-legend";legend.innerHTML='<span><i class="legend-dot blue"></i> 수출 비중</span><span><i class="legend-dot teal"></i> 수입 비중</span>';body.appendChild(legend);
+      const chart=document.createElement("div");chart.className="industry-country-chart";body.appendChild(chart);renderCountryShareChart(chart,countries);
+      panel.appendChild(body);host.appendChild(panel);
     });
-    const rankedCodes = [...codes.entries()].sort((a, b) => b[1].trade - a[1].trade);
-    selector.innerHTML = "";
-    const placeholder = document.createElement("option"); placeholder.value = ""; placeholder.textContent = "HS 품목코드 선택"; selector.appendChild(placeholder);
-    rankedCodes.forEach(([code, item]) => {
-      const option = document.createElement("option"); option.value = code; option.textContent = `${code} · ${item.name}`; selector.appendChild(option);
-    });
-    selector.value = codes.has(selected) ? selected : (rankedCodes[0]?.[0] || "");
-    const code = selector.value;
-    const countryRows = code ? rows.filter(row => String(row.hsCode) === code) : [];
-    const map = new Map();
-    countryRows.forEach(row => {
-      const key = row.countryCode;
-      if (!key) return;
-      const value = map.get(key) || { code: key, name: row.countryName || key, exportUsd: 0, importUsd: 0 };
-      value.exportUsd += number(row.exportUsd); value.importUsd += number(row.importUsd); map.set(key, value);
-    });
-    const countries = [...map.values()].map(row => ({ ...row, tradeUsd: row.exportUsd + row.importUsd }));
-    const topTarget = document.querySelector("#page-dependency .chart-panel .large-empty");
-    const shareTarget = document.querySelectorAll("#page-dependency .chart-panel .large-empty")[1];
-    if (topTarget) {
-      topTarget.innerHTML = "";
-      if (!code) replaceEmpty(topTarget, "HS 품목코드를 선택하면 해당 품목의 국가별 교역 순위를 표시합니다.");
-      else topTarget.appendChild(makeTable(countries, "trade", 20));
-    }
-    if (shareTarget) {
-      shareTarget.innerHTML = "";
-      if (!code || !countries.length) replaceEmpty(shareTarget, "선택한 HS 품목의 국가별 비중 데이터가 없습니다.");
-      else {
-        const totalExport = countries.reduce((sum, row) => sum + row.exportUsd, 0);
-        const totalImport = countries.reduce((sum, row) => sum + row.importUsd, 0);
-        const table = document.createElement("div"); table.className = "hs-rank-list";
-        countries.sort((a, b) => b.tradeUsd - a.tradeUsd).slice(0, 20).forEach(row => {
-          const line = document.createElement("div"); line.className = "hs-rank-row";
-          const label = document.createElement("span"); label.textContent = `${row.name} (${row.code}) · 수출 ${totalExport ? (row.exportUsd / totalExport * 100).toFixed(2) : "0.00"}% / 수입 ${totalImport ? (row.importUsd / totalImport * 100).toFixed(2) : "0.00"}%`;
-          const value = document.createElement("b"); value.textContent = formatUsd(row.tradeUsd);
-          line.append(label, value); table.appendChild(line);
-        });
-        shareTarget.appendChild(table);
-      }
-    }
+    const tag=document.querySelector("#page-dependency .data-tag");
+    if(tag)tag.textContent=`MTI 산업군 10개 · 미매핑 ${data.unmatchedRows.toLocaleString("ko-KR")}행`;
   }
   function renderActivePage() {
     if (!tradeData) return;
@@ -354,6 +377,10 @@
       if (!manifest || manifest.status !== "ready" || !Array.isArray(manifest.files)) {
         throw new Error("아직 수집된 데이터가 없습니다.");
       }
+      const mappingResponse = await fetch(`data/mti-hsk-mapping-2026.json?ts=${stampQuery}`, { cache: "no-store" });
+      if (!mappingResponse.ok) throw new Error(`mti-hsk-mapping-2026.json HTTP ${mappingResponse.status}`);
+      mtiMapping = await mappingResponse.json();
+      if (mtiMapping.year !== 2026 || !mtiMapping.hskToMti1 || !mtiMapping.mti1Names) throw new Error("2026 MTI 매핑 파일 형식이 올바르지 않습니다.");
       const coordinateResponse = await fetch(`data/country-coordinates.json?ts=${stampQuery}`, { cache: "no-store" });
       if (!coordinateResponse.ok) throw new Error(`country-coordinates.json HTTP ${coordinateResponse.status}`);
       countryCoordinates = await coordinateResponse.json();
@@ -362,6 +389,7 @@
         if (!response.ok) throw new Error(`${file} HTTP ${response.status}`);
         return response.json();
       }));
+      industryCache = null;
       tradeData = {
         ...manifest,
         nationRows: shardPayloads.flatMap(shard => shard.nationRows || []),
