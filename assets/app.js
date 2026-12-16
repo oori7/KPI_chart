@@ -282,7 +282,7 @@
     if (!container) return;
     container.innerHTML = "";
     if (!items.length) { replaceEmpty(container, "공식 MTI 매핑에 해당하는 실제 데이터가 없습니다."); return; }
-    const width = 1040, height = 430, left = 82, right = 24, top = 34, bottom = 112;
+    const width = 1040, height = 430, left = 112, right = 24, top = 34, bottom = 112;
     const plotW = width-left-right, plotH = height-top-bottom;
     const values = items.map(item => metric === "export" ? item.exportUsd : metric === "import" ? item.importUsd : item.tradeUsd);
     const max = Math.max(...values, 1);
@@ -297,15 +297,16 @@
       const line=document.createElementNS(svgNS,"line"); line.setAttribute("x1",left);line.setAttribute("x2",width-right);line.setAttribute("y1",y);line.setAttribute("y2",y);line.setAttribute("class","chart-gridline");svg.appendChild(line);
       const label=document.createElementNS(svgNS,"text");label.setAttribute("x",left-12);label.setAttribute("y",y+4);label.setAttribute("text-anchor","end");label.setAttribute("class","chart-axis-label");label.textContent=fmt.format(Math.round(step*tick/1000000))+"M";svg.appendChild(label);
     }
-    const axis=document.createElementNS(svgNS,"text");axis.setAttribute("x",18);axis.setAttribute("y",top+plotH/2);axis.setAttribute("transform",`rotate(-90 18 ${top+plotH/2})`);axis.setAttribute("class","chart-axis-title");axis.textContent="금액 (USD · M)";svg.appendChild(axis);
+    const axis=document.createElementNS(svgNS,"text");axis.setAttribute("x",24);axis.setAttribute("y",top+plotH/2);axis.setAttribute("transform",`rotate(-90 24 ${top+plotH/2})`);axis.setAttribute("class","chart-axis-title");axis.textContent="금액";svg.appendChild(axis);
     const slot=plotW/items.length, barW=Math.min(54,slot*0.58);
     items.forEach((item,index)=>{
       const value=values[index], bh=value/max*plotH, x=left+slot*index+(slot-barW)/2, y=top+plotH-bh;
       const bar=document.createElementNS(svgNS,"rect");bar.setAttribute("x",x);bar.setAttribute("y",y);bar.setAttribute("width",barW);bar.setAttribute("height",Math.max(1,bh));bar.setAttribute("rx",5);bar.setAttribute("class",metric==="export"?"bar-export":metric==="import"?"bar-import":"bar-trade");svg.appendChild(bar);
-      const val=document.createElementNS(svgNS,"text");val.setAttribute("x",x+barW/2);val.setAttribute("y",Math.max(top+12,y-8));val.setAttribute("text-anchor","middle");val.setAttribute("class","chart-value-label");val.textContent=fmt.format(Math.round(value/1000000));svg.appendChild(val);
+      const val=document.createElementNS(svgNS,"text");val.setAttribute("x",x+barW/2);val.setAttribute("y",Math.max(top+12,y-8));val.setAttribute("text-anchor","middle");val.setAttribute("class","chart-value-label");val.textContent=fmt.format(Math.round(value/1000000))+"M";svg.appendChild(val);
       const name=document.createElementNS(svgNS,"text");name.setAttribute("x",left+slot*index+slot/2);name.setAttribute("y",top+plotH+22);name.setAttribute("text-anchor","middle");name.setAttribute("class","chart-category-label");name.textContent=item.name;svg.appendChild(name);
       const code=document.createElementNS(svgNS,"text");code.setAttribute("x",left+slot*index+slot/2);code.setAttribute("y",top+plotH+40);code.setAttribute("text-anchor","middle");code.setAttribute("class","chart-code-label");code.textContent="MTI "+item.code;svg.appendChild(code);
     });
+    const unit=document.createElementNS(svgNS,"text");unit.setAttribute("x",width-right);unit.setAttribute("y",height-12);unit.setAttribute("text-anchor","end");unit.setAttribute("class","chart-axis-label");unit.textContent="단위: USD · M";svg.appendChild(unit);
     container.appendChild(svg);
   }
 
