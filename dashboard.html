@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f8fb">
+  <title>K-TRADE INSIGHT | 무역 데이터 분석</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="./" aria-label="발표자료 홈으로 이동">
+        <span class="brand-mark"><span></span><span></span><span></span></span>
+        <span class="brand-name">K-TRADE <b>INSIGHT</b></span>
+      </a>
+      <div class="workspace-label">TRADE ANALYTICS</div>
+      <nav class="nav-list" aria-label="주요 메뉴">
+        <button class="nav-item active" data-page="overview"><span class="nav-icon">◫</span><span>국가별 무역 현황</span></button>
+        <button class="nav-item" data-page="industry"><span class="nav-icon">▥</span><span>MTI 산업군별 무역 현황</span></button>
+        <button class="nav-item" data-page="dependency"><span class="nav-icon">◎</span><span>MTI 산업군·국가별 분석</span></button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="status-card">
+          <div class="status-top"><span class="status-dot"></span> 데이터 연결 전</div>
+          <p>현재 화면은 데이터 연동 전 상태입니다. 실제 통계는 표시하지 않습니다.</p>
+        </div>
+        <div class="sidebar-foot">K-TRADE INSIGHT <span>v0.1.0</span></div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobileMenu" aria-label="메뉴 열기">☰</button>
+        <div class="breadcrumb">데이터 분석 <span>/</span> <b id="breadcrumbCurrent">국가별 무역 현황</b></div>
+        <div class="topbar-right">
+          <span class="live-indicator"><i></i> 연결 대기</span>
+          <button class="icon-button" id="infoButton" aria-label="데이터 안내">ⓘ</button>
+          <div class="avatar">KT</div>
+        </div>
+      </header>
+
+      <section class="page active" id="page-overview">
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">TRADE OVERVIEW</div>
+            <h1>국가별 무역 현황</h1>
+            <p class="page-description">한국의 국가별 수출입 흐름과 교역 구조를 한눈에 살펴보세요.</p>
+          </div>
+          <div class="heading-actions">
+            <button class="button button-secondary" id="refreshButton">↻ 데이터 상태 확인</button>
+          </div>
+        </div>
+
+        <div class="filter-bar">
+          <label class="filter-field"><span>분석 기간</span><select id="periodSelect"><option value="5">최근 5개 완결 연도</option><option value="3">최근 3개 완결 연도</option><option value="1">최근 1개 완결 연도</option></select></label>
+          <div class="filter-field"><span>통화 단위</span><strong>USD · 천 달러(K)</strong></div>
+          <div class="filter-note"><span class="tiny-lock">◷</span> 기간·통화 선택은 데이터 연결 후 적용됩니다.</div>
+        </div>
+
+        <div class="section-title-row">
+          <div><h2>핵심 지표</h2><p>선택한 분석 기간 기준</p></div>
+          <span class="data-tag"><i></i> 데이터 대기 중</span>
+        </div>
+        <div class="kpi-grid">
+          <article class="kpi-card"><div class="kpi-label">전체 수출액 <span>↗</span></div><div class="kpi-value muted-value">—</div><div class="kpi-foot">데이터 연결 후 표시</div></article>
+          <article class="kpi-card"><div class="kpi-label">전체 수입액 <span>↙</span></div><div class="kpi-value muted-value">—</div><div class="kpi-foot">데이터 연결 후 표시</div></article>
+          <article class="kpi-card"><div class="kpi-label">전체 교역액 <span>⇄</span></div><div class="kpi-value muted-value">—</div><div class="kpi-foot">수출액 + 수입액</div></article>
+          <article class="kpi-card"><div class="kpi-label">무역수지 <span>◇</span></div><div class="kpi-value muted-value">—</div><div class="kpi-foot">수출액 − 수입액</div></article>
+        </div>
+
+        <div class="content-grid overview-map-grid">
+          <article class="panel map-panel">
+            <div class="panel-heading"><div><h2>글로벌 교역 지도</h2><p>국가별 교역 규모를 지도에서 확인합니다.</p></div><div class="segmented" data-segment="map"><button class="selected" data-value="trade">교역액</button><button data-value="export">수출</button><button data-value="import">수입</button></div></div>
+            <div class="map-placeholder">
+              <svg class="world-outline" viewBox="0 0 900 430" role="img" aria-label="세계지도 데이터 표시 영역">
+                <g fill="#e9eef5" stroke="#dce4ee" stroke-width="2" stroke-linejoin="round">
+                  <path d="M88 112l31-27 45-8 25 13 38-5 25 18-7 25-28 11-13 29-25 8-12 28-30 4-18-26-23-7-17-27-15-8z"/>
+                  <path d="M212 222l31 5 22 22-8 35-20 32-7 48-19 27-14-27 4-39-15-32 7-35z"/>
+                  <path d="M397 104l31-18 40 6 15 18-20 18-35-4-18 14-23-10z"/>
+                  <path d="M418 155l43-13 38 18 22 37-13 49-26 37-24 55-28-16-16-48-21-36 7-42z"/>
+                  <path d="M496 104l37-26 56 3 33 17 49-7 47 21 45-3 33 23-11 28-41 2-21 23-39-8-17 24-32-5-20-31-31-2-13-29-43 2-21-20-37 5z"/>
+                  <path d="M674 250l32-11 34 15 17 29-23 29-39-6-24-25z"/>
+                  <path d="M754 332l25-8 23 15-10 21-30 1z"/>
+                  <path d="M344 94l17-8 15 8-8 14-19 1z"/>
+                </g>
+                <g fill="none" stroke="#d4deea" stroke-width="1.5" stroke-dasharray="4 7"><path d="M40 215h820M450 30v370"/></g>
+                <g fill="#c7d7eb"><circle cx="173" cy="146" r="5"/><circle cx="463" cy="190" r="5"/><circle cx="590" cy="148" r="5"/><circle cx="715" cy="279" r="5"/></g>
+                <g id="tradeBubbles" aria-label="국가별 교역 규모 버블"></g>
+              </svg>
+              <div class="map-empty">
+                <span class="empty-icon">◎</span>
+                <b>지도 데이터가 아직 연결되지 않았어요</b>
+                <p>관세청 국가별 수출입 데이터가 수집되면<br>국가별 교역 규모가 이 영역에 표시됩니다.</p>
+              </div>
+              <div class="map-legend"><span><i class="legend-dot blue"></i> 교역액 기준</span><span>원 크기: 금액 규모</span><span>데이터 연결 후 표시</span></div>
+            </div>
+            <div id="mapExtremes" class="map-extremes" aria-live="polite"></div>
+          </article>
+        </div>
+
+        <article class="panel ranking-panel">
+          <div class="panel-heading"><div><h2>국가별 교역 순위 TOP 10</h2><p>X축: 국가 · Y축: 금액 (USD · K)</p></div><div class="segmented" data-segment="country-rank"><button data-value="export">수출액</button><button data-value="import">수입액</button><button class="selected" data-value="trade">교역액</button></div></div>
+          <div class="country-ranking-chart empty-table"><div class="empty-chart-icon">▤</div><b>국가별 순위 데이터를 불러오는 중입니다</b><p>수출액·수입액·교역액 버튼을 선택하면 TOP 10 막대그래프가 변경됩니다.</p></div>
+        </article>
+      </section>
+
+      <section class="page" id="page-industry">
+        <div class="page-heading"><div><div class="eyebrow">INDUSTRY ANALYTICS</div><h1>MTI 산업군별 무역 현황</h1><p class="page-description">한국의 수출입 품목을 공식 MTI 1단위 10개 산업군으로 분류해 규모를 비교합니다.</p></div></div>
+        <div class="filter-bar">
+          <label class="filter-field"><span>분석 기간</span><select class="sync-period"><option value="5">최근 5개 완결 연도 (MTI 분석은 2022년 이후)</option><option value="3">최근 3개 완결 연도</option><option value="1">최근 1개 완결 연도</option></select></label>
+          <div class="filter-field"><span>통화 단위</span><strong>USD · 천 달러(K)</strong></div>
+          <div class="filter-note">한국무역협회 2026 공식 HS-MTI 연계표 기준</div>
+        </div>
+        <div class="section-title-row"><div><h2>산업군 핵심 지표</h2><p>MTI 1단위 10개 대분류 기준</p></div><span class="data-tag"><i></i> 공식 매핑 확인 중</span></div>
+        <div class="kpi-grid three">
+          <article class="kpi-card"><div class="kpi-label">최대 수출 산업군</div><div class="kpi-value muted-value">—</div><div class="kpi-foot">MTI 수출액 기준</div></article>
+          <article class="kpi-card"><div class="kpi-label">최대 수입 산업군</div><div class="kpi-value muted-value">—</div><div class="kpi-foot">MTI 수입액 기준</div></article>
+          <article class="kpi-card"><div class="kpi-label">최대 교역 산업군</div><div class="kpi-value muted-value">—</div><div class="kpi-foot">MTI 수출액 + 수입액 기준</div></article>
+        </div>
+        <article class="panel chart-panel">
+          <div class="panel-heading"><div><h2>산업군 TOP 10</h2><p>수출액·수입액·교역액 기준으로 정렬</p></div><div class="segmented" data-segment="industry-rank"><button data-value="export">수출액</button><button data-value="import">수입액</button><button class="selected" data-value="trade">교역액</button></div></div>
+          <div class="empty-chart large-empty"><div class="empty-chart-icon">▥</div><b>산업군 데이터를 불러오는 중입니다</b><p>공식 HS-MTI 연계표로 집계한 실제 수출입 금액을 표시합니다.</p></div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><div><h2>산업군 분류 기준</h2><p>한국무역협회 2026 MTI-HSK 변경 내역 기준</p></div><span class="info-pill">MTI 1단위</span></div>
+          <div class="industry-chips"><span>농림수산물</span><span>광산물</span><span>화학공업제품</span><span>플라스틱·고무·가죽제품</span><span>섬유류</span><span>생활용품</span><span>철강금속제품</span><span>기계류</span><span>전자전기제품</span><span>잡제품</span></div>
+          <div class="notice-line">MTI 1단위 공식 대분류 10개를 사용합니다. HS 코드가 공식 연계표에 없는 경우 집계에서 제외합니다.</div>
+        </article>
+      </section>
+
+      <section class="page" id="page-dependency">
+        <div class="page-heading"><div><div class="eyebrow">COUNTRY DEPENDENCY</div><h1>MTI 산업군·국가별 분석</h1><p class="page-description">산업군별 한국의 주요 교역 상대국 TOP 20과 국가별 수출입 비중을 비교합니다.</p></div></div>
+        <div class="filter-bar dependency-filters">
+          <label class="filter-field"><span>분석 기간</span><select class="sync-period"><option value="5">최근 5개 완결 연도 (MTI 분석은 2022년 이후)</option><option value="3">최근 3개 완결 연도</option><option value="1">최근 1개 완결 연도</option></select></label>
+          <div class="filter-field"><span>통화 단위</span><strong>USD · 천 달러(K)</strong></div>
+          <div class="filter-note">국가 TOP 20 · 상위 150개 수집국 기준</div>
+        </div>
+        <article class="panel chart-panel">
+          <div class="panel-heading"><div><h2>분석 산업군 TOP 10</h2><p>수출액·수입액·교역액 기준으로 산업군 순위 변경</p></div><span class="data-tag"><i></i> 데이터 대기 중</span></div>
+          <div class="segmented" data-segment="dependency-rank"><button data-value="export">수출액 TOP 10</button><button data-value="import">수입액 TOP 10</button><button class="selected" data-value="trade">교역액 TOP 10</button></div>
+          <div id="industryCountryPanels" class="industry-country-panels"><div class="empty-chart large-empty"><div class="empty-chart-icon">◎</div><b>산업군별 국가 분석을 불러오는 중입니다</b><p>공식 MTI 연계표와 관세청 실제 데이터로 10개 그래프를 구성합니다.</p></div></div>
+        </article>
+        <div class="notice-box"><b>분석 기준</b><p>MTI 1단위 대분류별로 수출·수입액을 집계합니다. 각 산업군의 국가별 비중은 해당 산업군의 수출 합계 또는 수입 합계를 각각 분모로 계산합니다. 상위 20개국은 교역액 기준이며, 비중의 분모는 수집 대상 상위 150개국 전체입니다.</p></div>
+      </section>
+
+      <footer class="footer"><span>© 2026 K-TRADE INSIGHT</span><span>공공데이터 기반 무역 분석 서비스</span><a href="https://www.data.go.kr/data/15100475/openapi.do" target="_blank" rel="noreferrer">데이터 출처 확인 ↗</a></footer>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <dialog id="infoDialog" class="info-dialog">
+    <div class="dialog-head"><div><span class="eyebrow">DATA POLICY</span><h2>데이터 표시 원칙</h2></div><button class="close-dialog" id="closeDialog" aria-label="닫기">×</button></div>
+    <p>관세청 API 데이터는 GitHub Actions가 수집하고 JSON 파일로 저장합니다. 화면에는 실제 수집된 데이터만 표시하며, 금액은 USD 천 달러(K) 단위로 제공합니다.</p>
+    <ul><li>실제 데이터가 연결되지 않은 수치에는 대시(—)를 표시합니다.</li><li>예시 통계나 임의의 순위는 생성하지 않습니다.</li><li>산업군은 한국무역협회 2026 MTI 1단위 10개 대분류를 사용하며, 공식 HSK-MTI 연계표와 일치하는 코드만 집계합니다.</li><li>MTI 개편의 공식 소급 적용 범위에 맞춰 산업군 분석은 2022년 이후 데이터를 사용합니다.</li><li>원화 환산 기능은 제공하지 않으며, 검증되지 않은 환율을 사용하지 않습니다.</li></ul>
+    <div class="dialog-links"><a href="https://www.data.go.kr/data/15101612/openapi.do" target="_blank" rel="noreferrer">관세청 국가별 수출입 API ↗</a><a href="https://www.data.go.kr/data/15100475/openapi.do" target="_blank" rel="noreferrer">관세청 품목별 국가별 수출입 API ↗</a><a href="https://www.kita.net/board/pressData/pressDataDetail.do?ContentsID=KI_nesDta_12102&no=12102" target="_blank" rel="noreferrer">한국무역협회 2026 MTI-HSK 공식 연계표 ↗</a><a href="https://github.com/komsitr/country-centroid" target="_blank" rel="noreferrer">국가별 좌표 데이터 출처 ↗</a><a href="https://ecos.bok.or.kr/" target="_blank" rel="noreferrer">한국은행 ECOS ↗</a></div>
+  </dialog>
+  <script src="assets/app.js"></script>
+</body>
+</html>
