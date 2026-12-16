@@ -76,3 +76,16 @@
   .industry-country-toggle { padding:12px; }
   .industry-country-body { padding:0 10px 12px; }
 }
+
+
+/* Overview map tooltip and single-column map layout */
+.overview-map-grid { grid-template-columns: minmax(0,1fr); }
+.map-country-tooltip { position:absolute; z-index:8; width:198px; padding:12px 13px; border:1px solid #dce4ef; border-radius:11px; background:rgba(255,255,255,.98); box-shadow:0 10px 28px rgba(24,39,63,.18); pointer-events:none; color:#172338; }
+.map-country-tooltip[hidden] { display:none; }
+.map-country-tooltip>b { display:block; margin-bottom:9px; color:#172338; font-size:13px; font-weight:800; }
+.map-tooltip-grid { display:grid; gap:6px; }
+.map-tooltip-grid>div { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+.map-tooltip-grid span { color:#627188; font-size:11px; }
+.map-tooltip-grid strong { color:#172338; font-size:11px; font-weight:800; font-variant-numeric:tabular-nums; }
+.ranking-panel .country-ranking-chart { display:block; width:100%; min-height:320px; height:auto; overflow-x:auto; padding-top:14px; }
+.country-ranking-svg { min-width:820px; }
