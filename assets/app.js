@@ -241,7 +241,8 @@
     const countries = new Map();
     let matchedRows = 0, unmatchedRows = 0;
     for (const row of (tradeData.itemRows || [])) {
-      if (!inSelectedPeriod(row, years)) continue;
+      const rowYear = yearOf(row);
+      if (!years.has(rowYear) || rowYear < 2022) continue;
       const hs = String(row.hsCode || "").trim();
       const mti1 = mtiMapping?.hskToMti1?.[hs];
       if (!mti1) { unmatchedRows++; continue; }
@@ -331,7 +332,7 @@
     const labels=document.querySelectorAll("#page-industry .kpi-card .kpi-foot");
     [topExport,topImport,topTrade].forEach((item,i)=>setText(labels[i],item?formatUsd(i===0?item.exportUsd:i===1?item.importUsd:item.tradeUsd):"실제 데이터 없음"));
     const tag=document.querySelector("#page-industry .data-tag");
-    if(tag)tag.textContent=`MTI 매핑 완료 · ${data.matchedRows.toLocaleString("ko-KR")}행 / 미매핑 ${data.unmatchedRows.toLocaleString("ko-KR")}행`;
+    if(tag)tag.textContent=`MTI 매핑 완료 · 2022년 이후 ${data.matchedRows.toLocaleString("ko-KR")}행 매핑 / 미매핑 ${data.unmatchedRows.toLocaleString("ko-KR")}행`;
     const target=document.querySelector("#page-industry .chart-panel .large-empty");
     if(target){target.innerHTML="";renderVerticalBars(target,ranked,metric);const note=document.createElement("p");note.className="mapping-note";note.textContent="공식 MTI 1단위 대분류 10개 기준 · HS-MTI 연계표와 정확히 일치하는 HS 코드만 집계합니다.";target.appendChild(note);}
     const title=document.querySelector("#page-industry .chart-panel h2");
