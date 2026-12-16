@@ -378,9 +378,8 @@
         throw new Error("아직 수집된 데이터가 없습니다.");
       }
       const mappingResponse = await fetch(`data/mti-hsk-mapping-2026.json?ts=${stampQuery}`, { cache: "no-store" });
-      if (!mappingResponse.ok) throw new Error(`mti-hsk-mapping-2026.json HTTP ${mappingResponse.status}`);
-      mtiMapping = await mappingResponse.json();
-      if (mtiMapping.year !== 2026 || !mtiMapping.hskToMti1 || !mtiMapping.mti1Names) throw new Error("2026 MTI 매핑 파일 형식이 올바르지 않습니다.");
+      mtiMapping = mappingResponse.ok ? await mappingResponse.json() : null;
+      if (mtiMapping && (mtiMapping.year !== 2026 || !mtiMapping.hskToMti1 || !mtiMapping.mti1Names)) throw new Error("2026 MTI 매핑 파일 형식이 올바르지 않습니다.");
       const coordinateResponse = await fetch(`data/country-coordinates.json?ts=${stampQuery}`, { cache: "no-store" });
       if (!coordinateResponse.ok) throw new Error(`country-coordinates.json HTTP ${coordinateResponse.status}`);
       countryCoordinates = await coordinateResponse.json();
