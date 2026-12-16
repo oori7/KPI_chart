@@ -162,8 +162,8 @@
   <dialog id="infoDialog" class="info-dialog">
     <div class="dialog-head"><div><span class="eyebrow">DATA POLICY</span><h2>데이터 표시 원칙</h2></div><button class="close-dialog" id="closeDialog" aria-label="닫기">×</button></div>
     <p>관세청 API 데이터는 GitHub Actions가 수집하고 JSON 파일로 저장합니다. 화면에는 실제 수집된 데이터만 표시하며, 금액은 USD 천 달러(K) 단위로 제공합니다.</p>
-    <ul><li>실제 데이터가 연결되지 않은 수치에는 대시(—)를 표시합니다.</li><li>예시 통계나 임의의 순위는 생성하지 않습니다.</li><li>HS 품목 통계와 산업군 통계를 구분하며, 공식 HS-MTI 매핑 검증 전에는 산업군 값을 만들지 않습니다.</li><li>원화 환산 기능은 제공하지 않으며, 검증되지 않은 환율을 사용하지 않습니다.</li></ul>
-    <div class="dialog-links"><a href="https://www.data.go.kr/data/15101612/openapi.do" target="_blank" rel="noreferrer">관세청 국가별 수출입 API ↗</a><a href="https://www.data.go.kr/data/15100475/openapi.do" target="_blank" rel="noreferrer">관세청 품목별 국가별 수출입 API ↗</a><a href="https://github.com/komsitr/country-centroid" target="_blank" rel="noreferrer">국가별 좌표 데이터 출처 ↗</a><a href="https://ecos.bok.or.kr/" target="_blank" rel="noreferrer">한국은행 ECOS ↗</a></div>
+    <ul><li>실제 데이터가 연결되지 않은 수치에는 대시(—)를 표시합니다.</li><li>예시 통계나 임의의 순위는 생성하지 않습니다.</li><li>산업군은 한국무역협회 2026 MTI 1단위 10개 대분류를 사용하며, 공식 HSK-MTI 연계표와 일치하는 코드만 집계합니다.</li><li>MTI 개편의 공식 소급 적용 범위에 맞춰 산업군 분석은 2022년 이후 데이터를 사용합니다.</li><li>원화 환산 기능은 제공하지 않으며, 검증되지 않은 환율을 사용하지 않습니다.</li></ul>
+    <div class="dialog-links"><a href="https://www.data.go.kr/data/15101612/openapi.do" target="_blank" rel="noreferrer">관세청 국가별 수출입 API ↗</a><a href="https://www.data.go.kr/data/15100475/openapi.do" target="_blank" rel="noreferrer">관세청 품목별 국가별 수출입 API ↗</a><a href="https://www.kita.net/board/pressData/pressDataDetail.do?ContentsID=KI_nesDta_12102&no=12102" target="_blank" rel="noreferrer">한국무역협회 2026 MTI-HSK 공식 연계표 ↗</a><a href="https://github.com/komsitr/country-centroid" target="_blank" rel="noreferrer">국가별 좌표 데이터 출처 ↗</a><a href="https://ecos.bok.or.kr/" target="_blank" rel="noreferrer">한국은행 ECOS ↗</a></div>
   </dialog>
   <script src="assets/app.js"></script>
 </body>
