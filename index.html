@@ -20,8 +20,8 @@
       <div class="workspace-label">TRADE ANALYTICS</div>
       <nav class="nav-list" aria-label="주요 메뉴">
         <button class="nav-item active" data-page="overview"><span class="nav-icon">◫</span><span>국가별 무역 현황</span></button>
-        <button class="nav-item" data-page="industry"><span class="nav-icon">▥</span><span>HS 품목별 무역 현황</span></button>
-        <button class="nav-item" data-page="dependency"><span class="nav-icon">◎</span><span>HS 품목·국가별 분석</span></button>
+        <button class="nav-item" data-page="industry"><span class="nav-icon">▥</span><span>MTI 산업군별 무역 현황</span></button>
+        <button class="nav-item" data-page="dependency"><span class="nav-icon">◎</span><span>MTI 산업군·국가별 분석</span></button>
       </nav>
       <div class="sidebar-bottom">
         <div class="status-card">
@@ -116,45 +116,42 @@
       </section>
 
       <section class="page" id="page-industry">
-        <div class="page-heading"><div><div class="eyebrow">INDUSTRY ANALYTICS</div><h1>HS 품목별 무역 현황</h1><p class="page-description">HS 코드별 수출입 규모를 확인합니다. 산업군 분석은 공식 HS-MTI 매핑 검증 후 제공합니다.</p></div></div>
+        <div class="page-heading"><div><div class="eyebrow">INDUSTRY ANALYTICS</div><h1>MTI 산업군별 무역 현황</h1><p class="page-description">한국의 수출입 품목을 공식 MTI 1단위 10개 산업군으로 분류해 규모를 비교합니다.</p></div></div>
         <div class="filter-bar">
           <label class="filter-field"><span>분석 기간</span><select class="sync-period"><option value="5">최근 5개 완결 연도</option><option value="3">최근 3개 완결 연도</option><option value="1">최근 1개 완결 연도</option></select></label>
           <div class="filter-field"><span>통화 단위</span><strong>USD · 천 달러(K)</strong></div>
-          <div class="filter-note">HS Code 기반 산업군 매핑 데이터 연결 전</div>
+          <div class="filter-note">한국무역협회 2026 공식 HS-MTI 연계표 기준</div>
         </div>
-        <div class="section-title-row"><div><h2>HS 품목 핵심 지표</h2><p>HS 4단위 품목 기준 (산업군 분류와 별도)</p></div><span class="data-tag"><i></i> 데이터 대기 중</span></div>
+        <div class="section-title-row"><div><h2>산업군 핵심 지표</h2><p>MTI 1단위 10개 대분류 기준</p></div><span class="data-tag"><i></i> 공식 매핑 확인 중</span></div>
         <div class="kpi-grid three">
-          <article class="kpi-card"><div class="kpi-label">최대 수출 HS 품목</div><div class="kpi-value muted-value">—</div><div class="kpi-foot">HS 4단위 수출액 기준</div></article>
-          <article class="kpi-card"><div class="kpi-label">최대 수입 HS 품목</div><div class="kpi-value muted-value">—</div><div class="kpi-foot">HS 4단위 수입액 기준</div></article>
-          <article class="kpi-card"><div class="kpi-label">최대 교역 HS 품목</div><div class="kpi-value muted-value">—</div><div class="kpi-foot">HS 4단위 수출액 + 수입액 기준</div></article>
+          <article class="kpi-card"><div class="kpi-label">최대 수출 산업군</div><div class="kpi-value muted-value">—</div><div class="kpi-foot">MTI 수출액 기준</div></article>
+          <article class="kpi-card"><div class="kpi-label">최대 수입 산업군</div><div class="kpi-value muted-value">—</div><div class="kpi-foot">MTI 수입액 기준</div></article>
+          <article class="kpi-card"><div class="kpi-label">최대 교역 산업군</div><div class="kpi-value muted-value">—</div><div class="kpi-foot">MTI 수출액 + 수입액 기준</div></article>
         </div>
         <article class="panel chart-panel">
-          <div class="panel-heading"><div><h2>HS 품목별 TOP 10</h2><p>HS 코드 자릿수별 품목 교역 규모 (산업군 매핑 전)</p></div><div class="segmented" data-segment="industry-rank"><button data-value="export">수출액</button><button data-value="import">수입액</button><button class="selected" data-value="trade">교역액</button></div></div>
-          <div class="empty-chart large-empty"><div class="empty-chart-icon">▥</div><b>HS 품목 통계가 아직 수집되지 않았습니다</b><p>관세청 품목별 국가별 데이터 수집 후<br>HS 코드 단위로 표시됩니다.</p></div>
+          <div class="panel-heading"><div><h2>산업군 TOP 10</h2><p>수출액·수입액·교역액 기준으로 정렬</p></div><div class="segmented" data-segment="industry-rank"><button data-value="export">수출액</button><button data-value="import">수입액</button><button class="selected" data-value="trade">교역액</button></div></div>
+          <div class="empty-chart large-empty"><div class="empty-chart-icon">▥</div><b>산업군 데이터를 불러오는 중입니다</b><p>공식 HS-MTI 연계표로 집계한 실제 수출입 금액을 표시합니다.</p></div>
         </article>
         <article class="panel">
-          <div class="panel-heading"><div><h2>산업군 분류 안내</h2><p>분류 기준이 확정된 데이터만 분석에 사용합니다.</p></div><span class="info-pill">HS CODE</span></div>
-          <div class="industry-chips"><span>전자·반도체</span><span>자동차·부품</span><span>석유화학</span><span>일반기계</span><span>철강·금속</span><span>정밀기기</span><span>바이오·의약</span><span>식품·농수산</span><span>섬유·의류</span><span>생활소비재·기타</span></div>
-          <div class="notice-line">위 항목은 초기 분류 예시입니다. 공식 HS-MTI 연계표 검증 전에는 통계값을 배정하지 않습니다.</div>
+          <div class="panel-heading"><div><h2>산업군 분류 기준</h2><p>한국무역협회 2026 MTI-HSK 변경 내역 기준</p></div><span class="info-pill">MTI 1단위</span></div>
+          <div class="industry-chips"><span>농림수산물</span><span>광산물</span><span>화학공업제품</span><span>플라스틱·고무·가죽제품</span><span>섬유류</span><span>생활용품</span><span>철강금속제품</span><span>기계류</span><span>전자전기제품</span><span>잡제품</span></div>
+          <div class="notice-line">MTI 1단위 공식 대분류 10개를 사용합니다. HS 코드가 공식 연계표에 없는 경우 집계에서 제외합니다.</div>
         </article>
       </section>
 
       <section class="page" id="page-dependency">
-        <div class="page-heading"><div><div class="eyebrow">COUNTRY DEPENDENCY</div><h1>HS 품목·국가별 분석</h1><p class="page-description">선택한 HS 품목의 주요 교역국과 국가별 수출입 비중을 비교합니다.</p></div></div>
+        <div class="page-heading"><div><div class="eyebrow">COUNTRY DEPENDENCY</div><h1>MTI 산업군·국가별 분석</h1><p class="page-description">산업군별 한국의 주요 교역 상대국 TOP 20과 국가별 수출입 비중을 비교합니다.</p></div></div>
         <div class="filter-bar dependency-filters">
-          <label class="filter-field"><span>HS 품목코드</span><select id="industrySelect"><option value="">품목 데이터 수집 대기</option></select></label>
           <label class="filter-field"><span>분석 기간</span><select class="sync-period"><option value="5">최근 5개 완결 연도</option><option value="3">최근 3개 완결 연도</option><option value="1">최근 1개 완결 연도</option></select></label>
           <div class="filter-field"><span>통화 단위</span><strong>USD · 천 달러(K)</strong></div>
+          <div class="filter-note">국가 TOP 20 · 상위 150개 수집국 기준</div>
         </div>
         <article class="panel chart-panel">
-          <div class="panel-heading"><div><h2>선택 HS 품목의 주요 교역국 TOP 20</h2><p>전체 교역국 중 교역액 상위 20개 국가</p></div><span class="info-pill">TOP 20</span></div>
-          <div class="empty-chart large-empty"><div class="empty-chart-icon">◎</div><b>산업군을 선택할 데이터가 없습니다</b><p>HS 품목 및 국가별 수출입 데이터가 수집되면<br>주요 교역국 순위가 표시됩니다.</p></div>
+          <div class="panel-heading"><div><h2>분석 산업군 TOP 10</h2><p>수출액·수입액·교역액 기준으로 산업군 순위 변경</p></div><span class="data-tag"><i></i> 데이터 대기 중</span></div>
+          <div class="segmented" data-segment="dependency-rank"><button data-value="export">수출액 TOP 10</button><button data-value="import">수입액 TOP 10</button><button class="selected" data-value="trade">교역액 TOP 10</button></div>
+          <div id="industryCountryPanels" class="industry-country-panels"><div class="empty-chart large-empty"><div class="empty-chart-icon">◎</div><b>산업군별 국가 분석을 불러오는 중입니다</b><p>공식 MTI 연계표와 관세청 실제 데이터로 10개 그래프를 구성합니다.</p></div></div>
         </article>
-        <article class="panel chart-panel">
-          <div class="panel-heading"><div><h2>국가별 수출입 비중</h2><p>선택 HS 품목의 전체 수출·수입액을 각각 분모로 계산</p></div><span class="info-pill">SHARE %</span></div>
-          <div class="empty-chart large-empty"><div class="empty-chart-icon">▤</div><b>비중을 계산할 데이터가 없습니다</b><p>TOP 20 국가는 표시 대상이며, 비중은 전체 교역국 기준으로 계산합니다.</p></div>
-        </article>
-        <div class="notice-box"><b>분석 기준</b><p>국가별 수출 비중은 해당 국가의 해당 산업 수출액을 해당 산업 전체 수출액으로 나누어 계산합니다. 수입 비중도 동일한 원칙을 적용하며, TOP 20에 포함되지 않은 국가의 비중을 재분배하지 않습니다.</p></div>
+        <div class="notice-box"><b>분석 기준</b><p>MTI 1단위 대분류별로 수출·수입액을 집계합니다. 각 산업군의 국가별 비중은 해당 산업군의 수출 합계 또는 수입 합계를 각각 분모로 계산합니다. 상위 20개국은 교역액 기준이며, 비중의 분모는 수집 대상 상위 150개국 전체입니다.</p></div>
       </section>
 
       <footer class="footer"><span>© 2026 K-TRADE INSIGHT</span><span>공공데이터 기반 무역 분석 서비스</span><a href="https://www.data.go.kr/data/15100475/openapi.do" target="_blank" rel="noreferrer">데이터 출처 확인 ↗</a></footer>
